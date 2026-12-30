@@ -68,9 +68,16 @@ pub fn status(device: Option<&Connected>, source: Option<&Source>, settings: &Se
     match device {
         Some(Connected { model, features: f, live: s }) => {
             out.push(format!("{model}  connected"));
+            if let Some(bat) = s.battery {
+                out.push(format!("  Battery       {bat} %"));
+            }
             out.push(format!("  Mute          {}", known(f.mute, on(s.mute).into())));
             out.push(format!("  Gain          {}", known(f.gain, format!("{} / 100", s.gain))));
-            out.push(format!("  Monitor       {}", known(f.monitor, on(s.monitor).into())));
+            let monitor = match s.monitor_mode {
+                Some(m) => format!("{m:?}").to_lowercase(),
+                None => on(s.monitor).into(),
+            };
+            out.push(format!("  Monitor       {}", known(f.monitor, monitor)));
             out.push(format!("  Headphone     {}", known(f.headphone, format!("{} / 100", s.headphone))));
             out.push(format!(
                 "  Noise cancel  {}",
@@ -96,12 +103,16 @@ pub fn status(device: Option<&Connected>, source: Option<&Source>, settings: &Se
     });
     out.push(match &settings.lighting {
         _ if features.is_some_and(|f| !f.lighting) => format!("  Light         {UNKNOWN}"),
-        Some(l) if l.enabled => format!(
-            "  Light         {}, {} %{}",
-            format!("{:?}", l.color).to_lowercase(),
-            l.brightness,
-            if l.linkage { ", off while muted" } else { "" }
-        ),
+        Some(l) if l.enabled => {
+            let mode = match l.effect {
+                pd200x_core::model::RgbEffect::Rainbow => "rainbow".to_string(),
+                pd200x_core::model::RgbEffect::Breathing => {
+                    format!("breathing ({})", format!("{:?}", l.color).to_lowercase())
+                }
+                pd200x_core::model::RgbEffect::Fixed => format!("{:?}", l.color).to_lowercase(),
+            };
+            format!("  Light         {mode}, {} %{}", l.brightness, if l.linkage { ", off while muted" } else { "" })
+        }
         Some(_) => "  Light         off".to_string(),
         None => "  Light         not set in the app".to_string(),
     });
@@ -153,13 +164,21 @@ mod tests {
             mute: false,
             gain: 100,
             monitor: true,
+            monitor_mode: None,
             headphone: 41,
             noise_cancellation: false,
             nc_strength: 34,
+            battery: None,
         };
         let settings = Settings {
             tone: Some(Tone::default()),
-            lighting: Some(Lighting { color: RgbColor::Cyan, brightness: 62, enabled: true, linkage: true }),
+            lighting: Some(Lighting {
+                color: RgbColor::Cyan,
+                brightness: 62,
+                enabled: true,
+                linkage: true,
+                ..Lighting::default()
+            }),
             ..Settings::default()
         };
         let pd200x = Connected { model: "PD200X", features: Features::of(MicModel::Pd200x), live: &live };
@@ -177,9 +196,11 @@ mod tests {
             mute: true,
             gain: 45,
             monitor: false,
+            monitor_mode: None,
             headphone: 66,
             noise_cancellation: false,
             nc_strength: 0,
+            battery: None,
         };
         let pd300x = Connected { model: "PD300X", features: Features::of(MicModel::Pd300x), live: &live };
         let settings = Settings { tone: Some(Tone::default()), ..Settings::default() };

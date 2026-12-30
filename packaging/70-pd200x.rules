@@ -12,3 +12,6 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="352f", ATTRS{idProduct}=="0008", TAG+="uacc
 # Maono PD100X and PD100X RGB, experimental (same protocol family, see issue #25)
 KERNEL=="hidraw*", ATTRS{idVendor}=="352f", ATTRS{idProduct}=="0108", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="352f", ATTRS{idProduct}=="010c", TAG+="uaccess"
+# Maono PD200W (USB and 2.4 GHz wireless receiver)
+KERNEL=="hidraw*", ATTRS{idVendor}=="352f", ATTRS{idProduct}=="0411", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="352f", ATTRS{idProduct}=="040e", TAG+="uaccess"

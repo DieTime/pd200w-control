@@ -12,7 +12,7 @@ pub const VENDOR_ID: u16 = 0x352F;
 /// PD100X RGB). A USB capture of MAONO Link with a 0x010C (#25) shows the same packets and the
 /// same registers for mute, gain, light on, colour and linkage (0x2022, 0x2023, 0x2036, 0x2038,
 /// 0x2039).
-pub const PRODUCT_IDS: &[u16] = &[0x0104, 0x0008, 0x0108, 0x010C];
+pub const PRODUCT_IDS: &[u16] = &[0x0104, 0x0411, 0x040E, 0x0008, 0x0108, 0x010C];
 
 /// Register numbers. A command packet writes one, a query packet asks the
 /// device to answer with its value.
@@ -152,6 +152,43 @@ pub fn decode_amplitude(raw: u16) -> f32 {
     (20.0 * (f32::from(raw) / 32768.0).log10()).clamp(crate::level::FLOOR_DB, 0.0)
 }
 
+/// The PD200W's live level (`0x0044`): 0–60 in dB above −60 dBFS (0 = −60 dB, 60 = 0 dB).
+/// USB puts the level in the low byte; the 2.4 GHz wireless RX puts both channels in low/high bytes.
+pub fn decode_pd200w_level(raw: u16) -> f32 {
+    let lo = (raw & 0xFF) as u8;
+    let hi = (raw >> 8) as u8;
+    let level = lo.max(hi).min(60);
+    (f32::from(level) - 60.0).clamp(crate::level::FLOOR_DB, 0.0)
+}
+
+/// Scales a 0–100 UI percentage to a 0–20 hardware step (PD200W gain, headphone, RGB brightness).
+pub fn encode_scale20(percent: u8) -> u16 {
+    (u16::from(percent.min(100)) + 2) / 5
+}
+
+/// Scales a 0–20 hardware step back to a 0–100 UI percentage.
+pub fn decode_scale20(raw: u16) -> u8 {
+    (raw.min(20) * 5) as u8
+}
+
+/// PD200W noise cancellation level: 3 discrete steps (0 slight, 1 moderate, 2 aggressive) mapped
+/// from the 0–40 UI strength slider.
+pub fn encode_pd200w_nc_level(strength: u8) -> u16 {
+    match strength.min(40) {
+        0..=13 => 0,
+        14..=26 => 1,
+        _ => 2,
+    }
+}
+
+pub fn decode_pd200w_nc_level(raw: u16) -> u8 {
+    match raw {
+        0 => 0,
+        1 => 20,
+        _ => 40,
+    }
+}
+
 pub fn encode_q(q: f32) -> u16 {
     (q * 100.0).round().clamp(0.0, f32::from(u16::MAX)) as u16
 }
@@ -271,6 +308,23 @@ mod tests {
         assert!((decode_amplitude(8944) - -11.28).abs() < 0.01);
         assert!((decode_amplitude(16384) - -6.02).abs() < 0.01);
         assert_eq!(decode_amplitude(u16::MAX), 0.0);
+    }
+
+    #[test]
+    fn pd200w_encodings() {
+        assert_eq!(decode_pd200w_level(0), crate::level::FLOOR_DB);
+        assert_eq!(decode_pd200w_level(30), -30.0);
+        assert_eq!(decode_pd200w_level(60), 0.0);
+        assert_eq!(decode_pd200w_level(0x2015), -28.0); // RX dual-channel: max(0x20=32, 0x15=21) - 60 = -28
+        assert_eq!(encode_scale20(0), 0);
+        assert_eq!(encode_scale20(75), 15);
+        assert_eq!(encode_scale20(100), 20);
+        assert_eq!(decode_scale20(15), 75);
+        assert_eq!(decode_scale20(25), 100);
+        assert_eq!(encode_pd200w_nc_level(0), 0);
+        assert_eq!(encode_pd200w_nc_level(20), 1);
+        assert_eq!(encode_pd200w_nc_level(40), 2);
+        assert_eq!((decode_pd200w_nc_level(0), decode_pd200w_nc_level(1), decode_pd200w_nc_level(2)), (0, 20, 40));
     }
 
     #[test]

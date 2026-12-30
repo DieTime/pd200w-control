@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Mic, MicOff } from "lucide-react";
+import { Battery, Mic, MicOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -21,11 +21,18 @@ const TABS = [
 function DeviceChip() {
   const { data } = useSnapshot();
   const connected = !!data?.live;
+  const battery = data?.live?.battery ?? null;
   return (
     <div className="flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-[13px] text-muted-foreground">
       <span className={cn("size-2 rounded-full", connected ? "bg-success" : "bg-danger")} aria-hidden />
       <span className="font-medium text-foreground">{modelOf(data)}</span>
       <span className="max-md:hidden">{connected ? m.device_connected() : m.device_disconnected()}</span>
+      {battery !== null && (
+        <span className="flex items-center gap-1 border-l pl-2 font-mono text-xs text-foreground tabular-nums">
+          <Battery className="size-3.5 text-muted-foreground" aria-hidden />
+          {battery}%
+        </span>
+      )}
     </div>
   );
 }

@@ -15,9 +15,11 @@ use std::time::{Duration, Instant};
 
 use crate::changes::{self, Change, Step};
 use crate::level::{Level, LevelMeter};
-use crate::model::{Dynamics, EqBand, FilterType, Lighting, LiveState, MicModel, RgbColor, Tone, EQ_BANDS};
+use crate::model::{
+    Dynamics, EqBand, FilterType, Lighting, LiveState, MicModel, MonitorMode, RgbColor, RgbEffect, Tone, EQ_BANDS,
+};
 use crate::protocol::{self, reg};
-use crate::registers::{self, LevelReport, Setting};
+use crate::registers::{self, pd200w, LevelReport, Setting};
 use crate::transport::Transport;
 use crate::{Error, Result};
 
@@ -76,7 +78,7 @@ impl Device {
             alive: AtomicBool::new(true),
             stop: AtomicBool::new(false),
             io: Mutex::new(()),
-            seen_ack: AtomicBool::new(model == MicModel::Pd100x),
+            seen_ack: AtomicBool::new(matches!(model, MicModel::Pd100x | MicModel::Pd200w)),
         });
         let mut threads = Vec::new();
         let reader = shared.clone();
@@ -182,6 +184,20 @@ impl Device {
     /// Everything the device can be asked for. What the model's map does not know reads as off / 0;
     /// [`registers::Features`] tells which values are real.
     pub fn read_live(&self) -> Result<LiveState> {
+        if self.model == MicModel::Pd200w {
+            let monitor_mode = MonitorMode::from_code(self.query(pd200w::MONITOR)?);
+            let battery = self.query(pd200w::BATTERY)?.min(100) as u8;
+            return Ok(LiveState {
+                mute: self.read_mute()?,
+                gain: protocol::decode_scale20(self.query(pd200w::GAIN)?),
+                monitor: monitor_mode.has_mic(),
+                monitor_mode: Some(monitor_mode),
+                headphone: protocol::decode_scale20(self.query(pd200w::HEADPHONE_VOLUME)?),
+                noise_cancellation: self.query(pd200w::NC_ENABLE)? != 0,
+                nc_strength: protocol::decode_pd200w_nc_level(self.query(pd200w::NC_LEVEL)?),
+                battery: Some(battery),
+            });
+        }
         let nc = self.read(Setting::NoiseCancellation)?;
         let nc_strength = match nc {
             Some(_) => protocol::decode_nc_strength(self.query(reg::NC_STRENGTH)?),
@@ -191,9 +207,11 @@ impl Device {
             mute: self.read_mute()?,
             gain: self.read(Setting::Gain)?.unwrap_or(0).min(100) as u8,
             monitor: self.read(Setting::Monitor)? == Some(0),
+            monitor_mode: None,
             headphone: self.read(Setting::Headphone)?.unwrap_or(0).min(100) as u8,
             noise_cancellation: nc.is_some_and(|v| v != 0),
             nc_strength,
+            battery: None,
         })
     }
 
@@ -229,15 +247,29 @@ impl Device {
         })
     }
 
-    /// The ring light as the device has it. The linkage register answers
+    /// The ring light as the device has it. On the PD200X the linkage register answers
     /// with values that do not match what was written (16 after writing 0),
-    /// so `linkage` is passed in from the settings.
+    /// so `linkage` is passed in from the settings; the PD200W reads it back cleanly.
     pub fn read_lighting(&self, linkage: bool) -> Result<Lighting> {
         self.ensure_supported(Setting::Lighting)?;
+        if self.model == MicModel::Pd200w {
+            let effect = RgbEffect::from_code(self.query(pd200w::RGB_EFFECT)?);
+            let color = RgbColor::from_code(self.query(pd200w::RGB_COLOR)?.min(7));
+            return Ok(Lighting {
+                enabled: self.query(pd200w::RGB_ENABLE)? != 0,
+                brightness: protocol::decode_scale20(self.query(pd200w::RGB_BRIGHTNESS)?),
+                color,
+                effect,
+                // The PD200W firmware always turns the ring off while muted.
+                linkage: true,
+            });
+        }
+        let color = RgbColor::from_code_on(self.model, self.query(reg::RGB_COLOR)?);
         Ok(Lighting {
             enabled: self.query(reg::RGB_ENABLE)? != 0,
             brightness: self.query(reg::RGB_BRIGHTNESS)?.min(100) as u8,
-            color: RgbColor::from_code_on(self.model, self.query(reg::RGB_COLOR)?),
+            color,
+            effect: RgbEffect::Fixed,
             linkage,
         })
     }
@@ -283,6 +315,9 @@ fn read_loop(shared: &Shared) {
                 let level = match shared.level {
                     LevelReport::Pushed { register } if register == report.register => {
                         Some(protocol::decode_db(report.value))
+                    }
+                    LevelReport::PushedPd200w { register } if register == report.register => {
+                        Some(protocol::decode_pd200w_level(report.value))
                     }
                     LevelReport::Polled { register } if register == report.register => {
                         shared.answers.lock().unwrap().levels += 1;
@@ -420,6 +455,49 @@ mod tests {
 
     /// Values from the register sweeps in #28: mute and gain at 0x2025/0x2026, the headphone volume
     /// at 0x202C, while 0x2022 (2) and 0x2023 (0) mean something else there.
+    #[test]
+    fn the_pd200w_reads_and_writes_its_registers_and_level() {
+        let sim = Simulator::pd200w_with_defaults();
+        let dev = Device::with_model(Box::new(sim.clone()), MicModel::Pd200w);
+        let live = dev.read_live().unwrap();
+        assert_eq!(
+            (
+                live.mute,
+                live.gain,
+                live.headphone,
+                live.monitor,
+                live.monitor_mode,
+                live.noise_cancellation,
+                live.nc_strength,
+                live.battery
+            ),
+            (false, 100, 100, true, Some(MonitorMode::Both), true, 0, Some(85))
+        );
+        let light = dev.read_lighting(false).unwrap();
+        assert_eq!(
+            (light.enabled, light.brightness, light.color, light.effect, light.linkage),
+            (true, 75, RgbColor::Purple, RgbEffect::Rainbow, true)
+        );
+
+        dev.apply(&Change::Mute(true)).unwrap();
+        dev.apply(&Change::Gain(75)).unwrap();
+        dev.apply(&Change::MonitorMode(MonitorMode::Mic)).unwrap();
+        dev.apply(&Change::NcStrength(20)).unwrap();
+        dev.apply(&Change::RgbEffect(RgbEffect::Breathing)).unwrap();
+        dev.apply(&Change::RgbColor(RgbColor::Cyan)).unwrap();
+        assert_eq!((sim.get(pd200w::MUTE), sim.get(pd200w::GAIN), sim.get(pd200w::MONITOR)), (1, 15, 5));
+        assert_eq!((sim.get(pd200w::NC_LEVEL), sim.get(pd200w::RGB_EFFECT), sim.get(pd200w::RGB_COLOR)), (1, 2, 5));
+        assert_eq!(dev.read_live().unwrap().monitor_mode, Some(MonitorMode::Mic));
+        let light = dev.read_lighting(false).unwrap();
+        assert_eq!((light.color, light.effect), (RgbColor::Cyan, RgbEffect::Breathing));
+        assert!(matches!(dev.apply(&Change::Linkage(false)), Err(Error::Unsupported(_))));
+        assert!(matches!(dev.read_tone(), Err(Error::Unsupported(_))));
+
+        sim.speak(-12.0);
+        thread::sleep(Duration::from_millis(200));
+        assert!((dev.level().peak_db - -12.0).abs() < 0.1);
+    }
+
     #[test]
     fn the_pd300x_is_read_and_written_at_its_registers() {
         let (dev, sim) = pd300x();

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::model::MicModel;
 use crate::protocol::{self, reg, Packet};
-use crate::registers::pd300x;
+use crate::registers::{pd200w, pd300x};
 use crate::transport::Transport;
 
 /// The device reports its level about every 55 ms.
@@ -24,8 +24,12 @@ struct State {
     next_level: Instant,
     plugged: bool,
     answering: bool,
-    /// `false`: packets without the leading report id, each answer twice, like the PD300X.
+    /// `false`: packets without the leading report id (`0x4B`).
     report_id: bool,
+    /// `true`: sends each answer twice, like the PD300X.
+    duplicate_answers: bool,
+    /// `true`: pushes level on [`pd200w::LEVEL`] as 0–60 dB above −60 dBFS (PD200W).
+    pd200w_level: bool,
     /// `true`: the level is never sent, only answered at [`pd300x::LEVEL`] as an amplitude (PD300X).
     polled_level: bool,
     /// `true`: every command is acknowledged, like the PD100X (#25).
@@ -62,6 +66,8 @@ impl Simulator {
                 plugged: true,
                 answering: true,
                 report_id: true,
+                duplicate_answers: false,
+                pd200w_level: false,
                 polled_level: false,
                 acks: false,
                 delay: Duration::ZERO,
@@ -94,8 +100,43 @@ impl Simulator {
         {
             let mut s = sim.state.lock().unwrap();
             s.report_id = false;
+            s.duplicate_answers = true;
             s.polled_level = true;
         }
+        sim
+    }
+
+    /// A PD200W (USB 352f:0411 / RX 352f:040e): 64-byte `0xC4` reports, ACKs on commands,
+    /// and pushed level on `0x0044` (0–60 dB above −60 dBFS).
+    pub fn pd200w() -> Simulator {
+        let sim = Simulator::new();
+        {
+            let mut s = sim.state.lock().unwrap();
+            s.report_id = false;
+            s.acks = true;
+            s.pd200w_level = true;
+        }
+        sim
+    }
+
+    /// A PD200W with realistic defaults.
+    pub fn pd200w_with_defaults() -> Simulator {
+        let sim = Simulator::pd200w();
+        for (r, v) in [
+            (pd200w::BATTERY, 85),
+            (pd200w::GAIN, 20),
+            (pd200w::HEADPHONE_VOLUME, 20),
+            (pd200w::MONITOR, 7),
+            (pd200w::NC_ENABLE, 1),
+            (pd200w::NC_LEVEL, 0),
+            (pd200w::RGB_ENABLE, 1),
+            (pd200w::RGB_BRIGHTNESS, 15),
+            (pd200w::RGB_EFFECT, 1),
+            (pd200w::RGB_COLOR, 7),
+        ] {
+            sim.set(r, v);
+        }
+        sim.speak(-24.0);
         sim
     }
 
@@ -131,10 +172,11 @@ impl Simulator {
         sim
     }
 
-    /// `PD200X_SIMULATOR`: `1` for a PD200X, `pd300x` for a PD300X; `None` for the real microphone.
+    /// `PD200X_SIMULATOR`: `1` for a PD200X, `pd200w` for a PD200W, `pd300x` for a PD300X; `None` for the real microphone.
     pub fn from_env() -> Option<(Simulator, MicModel)> {
         match std::env::var("PD200X_SIMULATOR").ok()?.as_str() {
             "1" => Some((Simulator::with_defaults(), MicModel::Pd200x)),
+            "pd200w" => Some((Simulator::pd200w_with_defaults(), MicModel::Pd200w)),
             "pd300x" => Some((Simulator::pd300x_with_defaults(), MicModel::Pd300x)),
             _ => None,
         }
@@ -164,7 +206,9 @@ impl Simulator {
 
     /// Answers like the PD300X (#28): without the report id `0x4B` in front, and every answer twice.
     pub fn without_report_id(&self) {
-        self.state.lock().unwrap().report_id = false;
+        let mut s = self.state.lock().unwrap();
+        s.report_id = false;
+        s.duplicate_answers = true;
     }
 
     /// Every packet the host sent, oldest first.
@@ -222,7 +266,7 @@ impl Transport for Simulator {
                         s.registers.get(&register).copied().unwrap_or(0)
                     };
                     let answer = report(register, value, s.report_id);
-                    if !s.report_id {
+                    if s.duplicate_answers {
                         s.outbox.push_back((due, answer.clone()));
                     }
                     s.outbox.push_back((due, answer));
@@ -261,6 +305,10 @@ impl Transport for Simulator {
                 }
                 if !s.polled_level && now >= s.next_level {
                     s.next_level = now + LEVEL_EVERY;
+                    if s.pd200w_level {
+                        let raw = (s.level_db + 60.0).round().clamp(0.0, 60.0) as u16;
+                        return Ok(Some(report(pd200w::LEVEL, raw, s.report_id)));
+                    }
                     return Ok(Some(report(reg::LEVEL, protocol::encode_db(s.level_db), s.report_id)));
                 }
             }

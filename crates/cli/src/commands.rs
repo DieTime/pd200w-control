@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context, Result};
 use pd200x_core::changes::{lighting_changes, supported_on, tone_changes};
-use pd200x_core::model::{Dynamics, Lighting, RgbColor, Settings, Tone, COMPRESSOR_MIN_DB, LIMITER_MIN_DB};
+use pd200x_core::model::{Dynamics, Lighting, RgbColor, RgbEffect, Settings, Tone, COMPRESSOR_MIN_DB, LIMITER_MIN_DB};
 use pd200x_core::pipewire::{self, SystemRunner};
 use pd200x_core::registers::{self, Features, Setting};
 use pd200x_core::{calibrate, flatpak, presets, sim, store, Change, Device};
@@ -68,7 +68,9 @@ fn apply_and_save_light(device: &Device, change: impl FnOnce(&mut Lighting)) -> 
     let linkage = store::load(&config_dir()?)?.lighting.is_some_and(|l| l.linkage);
     let mut light = device.read_lighting(linkage)?;
     change(&mut light);
-    device.apply_all(&lighting_changes(&light))?;
+    let changes: Vec<Change> =
+        lighting_changes(&light).into_iter().filter(|c| supported_on(c, device.model())).collect();
+    device.apply_all(&changes)?;
     update_settings(|s| s.lighting = Some(light))
 }
 
@@ -103,6 +105,7 @@ fn light(device: &Device, args: &[String]) -> Result<()> {
             apply_and_save_light(device, |l| l.brightness = v)
         }
         ["linkage", v] => {
+            require(device, Setting::LightingLinkage)?;
             let on = match *v {
                 "on" => true,
                 "off" => false,
@@ -110,10 +113,18 @@ fn light(device: &Device, args: &[String]) -> Result<()> {
             };
             apply_and_save_light(device, |l| l.linkage = on)
         }
+        ["breathing"] => {
+            require(device, Setting::LightingEffect)?;
+            apply_and_save_light(device, |l| {
+                l.effect = RgbEffect::Breathing;
+                l.enabled = true;
+            })
+        }
         [name] if parse_color(name).is_some() => {
             let c = parse_color(name).expect("checked");
             apply_and_save_light(device, |l| {
                 l.color = c;
+                l.effect = if c == RgbColor::Rainbow { RgbEffect::Rainbow } else { RgbEffect::Fixed };
                 l.enabled = true;
             })
         }

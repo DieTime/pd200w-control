@@ -12,9 +12,9 @@ fn unknown(id: &str) -> Error {
 
 impl Hub {
     fn scene_now(&self, name: &str, live: &LiveState) -> Scene {
-        let (tone, lighting) = self.onboard.lock().unwrap().clone().unzip();
+        let onboard = self.onboard.lock().unwrap().clone();
         let boost_db = self.source.lock().unwrap().map(|s| s.volume_db);
-        scenes::capture(name, live, tone, lighting, boost_db)
+        scenes::capture(name, live, onboard.tone, onboard.lighting, boost_db)
     }
 
     /// Saves what is set now; a scene of the same name is replaced.
@@ -40,9 +40,14 @@ impl Hub {
             let known = Settings { tone: Some(tone.clone()), ..settings };
             Tone { source: presets::detect(&tone.eq, &known), ..tone }
         });
-        if let Some((t, l)) = self.onboard.lock().unwrap().as_mut() {
-            *t = tone.clone().unwrap_or_else(|| t.clone());
-            *l = scene.lighting.unwrap_or(*l);
+        {
+            let mut onboard = self.onboard.lock().unwrap();
+            if let Some(t) = onboard.tone.as_mut() {
+                *t = tone.clone().unwrap_or_else(|| t.clone());
+            }
+            if let Some(l) = onboard.lighting.as_mut() {
+                *l = scene.lighting.unwrap_or(*l);
+            }
         }
         self.change_settings(|s| {
             s.tone = tone.or(s.tone.take());

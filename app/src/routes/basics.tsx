@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { UnsupportedNote } from "@/components/unsupported-note";
-import { MAX_BOOST_DB } from "@/lib/bindings";
+import { MAX_BOOST_DB, type MonitorMode } from "@/lib/bindings";
 import { useDraft } from "@/lib/draft";
 import { featuresOf, modelOf } from "@/lib/features";
 import { dbToPercent, formatDb, formatNumber, percentToDb } from "@/lib/format";
@@ -257,6 +257,19 @@ function SliderRow({
   );
 }
 
+const MONITOR_MODES: { id: MonitorMode; label: () => string }[] = [
+  { id: "off", label: m.basics_monitor_mode_off },
+  { id: "mic", label: m.basics_monitor_mode_mic },
+  { id: "computer", label: m.basics_monitor_mode_computer },
+  { id: "both", label: m.basics_monitor_mode_both },
+];
+
+const NC_LEVELS: { value: number; label: () => string }[] = [
+  { value: 0, label: m.basics_nc_slight },
+  { value: 20, label: m.basics_nc_moderate },
+  { value: 40, label: m.basics_nc_aggressive },
+];
+
 export function BasicsPage() {
   const { data } = useSnapshot();
   const apply = useApply();
@@ -314,18 +327,45 @@ export function BasicsPage() {
           <div className="grid gap-3 md:grid-cols-2">
             <Card>
               <CardTitle>{m.basics_headphones()}</CardTitle>
-              <div className="flex items-center gap-2.5">
-                <Switch
-                  id="monitor"
-                  checked={!!live?.monitor}
-                  disabled={!connected || !f.monitor}
-                  onCheckedChange={(on) => apply.mutate({ kind: "monitor", value: on })}
-                />
-                <label htmlFor="monitor" className="font-medium">
-                  {m.basics_monitor()}
-                </label>
-                <span className="text-xs text-muted-foreground">{m.basics_monitor_hint()}</span>
-              </div>
+              {f.monitorModes ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-medium">{m.basics_monitor()}</span>
+                    <span className="text-xs text-muted-foreground">{m.basics_monitor_hint()}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {MONITOR_MODES.map((mode) => {
+                      const active = (live?.monitorMode ?? "both") === mode.id;
+                      return (
+                        <Button
+                          key={mode.id}
+                          type="button"
+                          size="sm"
+                          variant={active ? "default" : "outline"}
+                          aria-pressed={active}
+                          disabled={!connected}
+                          onClick={() => apply.mutate({ kind: "monitorMode", value: mode.id })}
+                        >
+                          {mode.label()}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5">
+                  <Switch
+                    id="monitor"
+                    checked={!!live?.monitor}
+                    disabled={!connected || !f.monitor}
+                    onCheckedChange={(on) => apply.mutate({ kind: "monitor", value: on })}
+                  />
+                  <label htmlFor="monitor" className="font-medium">
+                    {m.basics_monitor()}
+                  </label>
+                  <span className="text-xs text-muted-foreground">{m.basics_monitor_hint()}</span>
+                </div>
+              )}
               {connected && !f.monitor && <UnsupportedNote model={model} />}
               <SliderRow
                 id="headphone"
@@ -350,15 +390,43 @@ export function BasicsPage() {
                   {m.basics_nc()}
                 </label>
               </div>
-              <SliderRow
-                id="nc-strength"
-                label={m.basics_nc_strength()}
-                value={live?.ncStrength ?? 0}
-                max={40}
-                suffix=" / 40"
-                disabled={!connected || !f.noiseCancellation || !live?.noiseCancellation}
-                onSend={(v) => apply.mutateAsync({ kind: "ncStrength", value: v })}
-              />
+              {f.discreteNc ? (
+                <div className="flex flex-col gap-1.5">
+                  <span className="font-medium">{m.basics_nc_strength()}</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {NC_LEVELS.map((lvl) => {
+                      const cur = live?.ncStrength ?? 0;
+                      const active =
+                        (lvl.value === 0 && cur <= 13) ||
+                        (lvl.value === 20 && cur > 13 && cur <= 26) ||
+                        (lvl.value === 40 && cur > 26);
+                      return (
+                        <Button
+                          key={lvl.value}
+                          type="button"
+                          size="sm"
+                          variant={active ? "default" : "outline"}
+                          aria-pressed={active}
+                          disabled={!connected || !live?.noiseCancellation}
+                          onClick={() => apply.mutate({ kind: "ncStrength", value: lvl.value })}
+                        >
+                          {lvl.label()}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <SliderRow
+                  id="nc-strength"
+                  label={m.basics_nc_strength()}
+                  value={live?.ncStrength ?? 0}
+                  max={40}
+                  suffix=" / 40"
+                  disabled={!connected || !f.noiseCancellation || !live?.noiseCancellation}
+                  onSend={(v) => apply.mutateAsync({ kind: "ncStrength", value: v })}
+                />
+              )}
               {connected && !f.noiseCancellation && <UnsupportedNote model={model} />}
             </Card>
           </div>

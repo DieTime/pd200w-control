@@ -19,13 +19,13 @@ use std::time::{Duration, Instant};
 use pd200x_core::calibrate::{self, Proposal};
 use pd200x_core::changes::supported_on;
 use pd200x_core::level::Level;
-use pd200x_core::model::{Lighting, Settings, Tone};
+use pd200x_core::model::Settings;
 use pd200x_core::pipewire::{self, Runner, Source};
 use pd200x_core::recording::Spawner;
 use pd200x_core::registers::Features;
 use pd200x_core::{flatpak, store, Change, Device};
 
-use onboard::{read_onboard, saved_changes};
+use onboard::{read_onboard, saved_changes, Onboard};
 use recording::Rec;
 pub use recording::{RecordingState, RecordingStatus, Slot};
 pub use types::{presets_info, CmdError, CmdResult, DeviceInfo, PresetInfo, Snapshot};
@@ -67,7 +67,7 @@ pub struct Hub {
     /// When the window last asked for a snapshot: PipeWire is only read while someone looks.
     looked: Mutex<Option<Instant>>,
     /// Tone and lighting on the device: read on connect, kept up to date by `apply`.
-    onboard: Mutex<Option<(Tone, Lighting)>>,
+    onboard: Mutex<Onboard>,
     config_dir: PathBuf,
     host: Host,
     runner: Box<dyn Runner>,
@@ -99,7 +99,7 @@ impl Hub {
             outdated: AtomicBool::new(false),
             source: Mutex::new(None),
             looked: Mutex::new(None),
-            onboard: Mutex::new(None),
+            onboard: Mutex::new(Onboard::default()),
             config_dir,
             host,
             runner,
@@ -219,8 +219,8 @@ impl Hub {
             sandboxed: self.host.sandboxed,
             autostart: self.autostart(),
             mute_command: self.mute_command(),
-            tone: onboard.as_ref().map(|(t, _)| t.clone()),
-            lighting: onboard.map(|(_, l)| l),
+            tone: onboard.tone,
+            lighting: onboard.lighting,
             settings: self.settings(),
         }
     }

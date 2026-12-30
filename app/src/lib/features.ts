@@ -8,11 +8,15 @@ export const ALL_FEATURES: Features = {
   mute: true,
   gain: true,
   monitor: true,
+  monitorModes: false,
   headphone: true,
   noiseCancellation: true,
+  discreteNc: false,
   eq: true,
   dynamics: true,
   lighting: true,
+  lightingEffects: false,
+  lightingLinkage: true,
 };
 
 /** The PD300X: only what its register sweeps showed (#28). */
@@ -23,6 +27,7 @@ export const PD300X_FEATURES: Features = {
   eq: false,
   dynamics: false,
   lighting: false,
+  lightingLinkage: false,
 };
 
 export function featuresOf(snapshot: Snapshot | undefined): Features {
@@ -40,6 +45,9 @@ export function featureOf(change: Change): keyof Features {
     case "mute":
     case "gain":
     case "monitor":
+      return change.kind;
+    case "monitorMode":
+      return "monitorModes";
     case "headphone":
     case "noiseCancellation":
       return change.kind;
@@ -50,6 +58,10 @@ export function featureOf(change: Change): keyof Features {
     case "compressor":
     case "limiter":
       return "dynamics";
+    case "rgbEffect":
+      return "lightingEffects";
+    case "linkage":
+      return "lightingLinkage";
     default:
       return "lighting";
   }

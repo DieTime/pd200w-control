@@ -15,13 +15,44 @@ pub enum Setting {
     Mute,
     Gain,
     Monitor,
+    MonitorMode,
     Headphone,
     NoiseCancellation,
     Eq,
     Compressor,
     Limiter,
     Lighting,
+    LightingEffect,
+    LightingLinkage,
     Level,
+}
+
+/// Registers of the PD200W (USB 352f:0411 and 2.4 GHz wireless RX 352f:040e).
+pub mod pd200w {
+    /// Battery charge percentage (0–100).
+    pub const BATTERY: u16 = 0x0042;
+    /// Live level, pushed ~10 times a second as 0–60 dB above −60 dBFS (low byte on USB, both bytes on RX).
+    pub const LEVEL: u16 = 0x0044;
+    /// 0 = live, 1 = muted.
+    pub const MUTE: u16 = 0x207D;
+    /// 0–20 hardware gain steps.
+    pub const GAIN: u16 = 0x207E;
+    /// 0–20 headphone volume steps.
+    pub const HEADPHONE_VOLUME: u16 = 0x207F;
+    /// 0 = off, 1 = on.
+    pub const NC_ENABLE: u16 = 0x2084;
+    /// 0 = slight, 1 = moderate, 2 = aggressive.
+    pub const NC_LEVEL: u16 = 0x2085;
+    /// 0 = off, 1 = on.
+    pub const RGB_ENABLE: u16 = 0x2089;
+    /// 0–20 brightness steps.
+    pub const RGB_BRIGHTNESS: u16 = 0x208A;
+    /// 0 = fixed colour, 1 = rainbow loop, 2 = breathing.
+    pub const RGB_EFFECT: u16 = 0x208B;
+    /// 0–7: white, red, orange, yellow, green, cyan, blue, purple.
+    pub const RGB_COLOR: u16 = 0x208C;
+    /// Bitmask: base bit 0x4, mic bit 0x1, computer audio bit 0x2 (6 = PC only, 7 = mic + PC).
+    pub const MONITOR: u16 = 0x20AF;
 }
 
 /// Registers of the PD300X, from the sweeps in #28.
@@ -39,18 +70,32 @@ pub mod pd300x {
 /// The register of `setting` on `model`; the first one for a group. `None`: not known on this model.
 pub fn register(model: MicModel, setting: Setting) -> Option<u16> {
     match model {
-        MicModel::Pd200x | MicModel::Pd100x => Some(match setting {
-            Setting::Mute => reg::MUTE,
-            Setting::Gain => reg::GAIN,
-            Setting::Monitor => reg::MONITOR,
-            Setting::Headphone => reg::HEADPHONE_VOLUME,
-            Setting::NoiseCancellation => reg::NC_ENABLE,
-            Setting::Eq => reg::EQ_BASE,
-            Setting::Compressor => reg::COMPRESSOR_ENABLE,
-            Setting::Limiter => reg::LIMITER_ENABLE,
-            Setting::Lighting => reg::RGB_ENABLE,
-            Setting::Level => reg::LEVEL,
-        }),
+        MicModel::Pd200x | MicModel::Pd100x => match setting {
+            Setting::Mute => Some(reg::MUTE),
+            Setting::Gain => Some(reg::GAIN),
+            Setting::Monitor => Some(reg::MONITOR),
+            Setting::Headphone => Some(reg::HEADPHONE_VOLUME),
+            Setting::NoiseCancellation => Some(reg::NC_ENABLE),
+            Setting::Eq => Some(reg::EQ_BASE),
+            Setting::Compressor => Some(reg::COMPRESSOR_ENABLE),
+            Setting::Limiter => Some(reg::LIMITER_ENABLE),
+            Setting::Lighting => Some(reg::RGB_ENABLE),
+            Setting::LightingLinkage => Some(reg::LIGHTING_LINKAGE),
+            Setting::Level => Some(reg::LEVEL),
+            Setting::MonitorMode | Setting::LightingEffect => None,
+        },
+        MicModel::Pd200w => match setting {
+            Setting::Mute => Some(pd200w::MUTE),
+            Setting::Gain => Some(pd200w::GAIN),
+            Setting::Monitor | Setting::MonitorMode => Some(pd200w::MONITOR),
+            Setting::Headphone => Some(pd200w::HEADPHONE_VOLUME),
+            Setting::NoiseCancellation => Some(pd200w::NC_ENABLE),
+            Setting::Lighting => Some(pd200w::RGB_ENABLE),
+            Setting::LightingEffect => Some(pd200w::RGB_EFFECT),
+            Setting::Level => Some(pd200w::LEVEL),
+            // EQ and dynamics registers exist on 0x2023..0x2079 but require an unmapped scene/DSP enable.
+            _ => None,
+        },
         MicModel::Pd300x => match setting {
             Setting::Mute => Some(pd300x::MUTE),
             Setting::Gain => Some(pd300x::GAIN),
@@ -73,12 +118,15 @@ pub fn supports(model: MicModel, setting: Setting) -> bool {
 pub enum LevelReport {
     /// Sent on its own about 18 times a second, as `2000 + dB × 10` (PD200X, PD100X).
     Pushed { register: u16 },
+    /// Sent on its own about 10 times a second, as 0–60 dB above −60 dBFS (PD200W).
+    PushedPd200w { register: u16 },
     /// Only answered when asked, as a linear amplitude 0–32767 (PD300X).
     Polled { register: u16 },
 }
 
 pub fn level_report(model: MicModel) -> LevelReport {
     match model {
+        MicModel::Pd200w => LevelReport::PushedPd200w { register: pd200w::LEVEL },
         MicModel::Pd300x => LevelReport::Polled { register: pd300x::LEVEL },
         MicModel::Pd200x | MicModel::Pd100x => LevelReport::Pushed { register: reg::LEVEL },
     }
@@ -92,12 +140,19 @@ pub struct Features {
     pub mute: bool,
     pub gain: bool,
     pub monitor: bool,
+    /// Independent mic / computer headphone routing (PD200W).
+    pub monitor_modes: bool,
     pub headphone: bool,
     pub noise_cancellation: bool,
+    /// Three discrete noise cancellation levels instead of a 0–40 slider (PD200W).
+    pub discrete_nc: bool,
     pub eq: bool,
     /// Compressor and limiter.
     pub dynamics: bool,
     pub lighting: bool,
+    /// Multiple RGB effects such as breathing (PD200W).
+    pub lighting_effects: bool,
+    pub lighting_linkage: bool,
 }
 
 impl Features {
@@ -107,11 +162,15 @@ impl Features {
             mute: has(Setting::Mute),
             gain: has(Setting::Gain),
             monitor: has(Setting::Monitor),
+            monitor_modes: has(Setting::MonitorMode),
             headphone: has(Setting::Headphone),
             noise_cancellation: has(Setting::NoiseCancellation),
+            discrete_nc: model == MicModel::Pd200w,
             eq: has(Setting::Eq),
             dynamics: has(Setting::Compressor) && has(Setting::Limiter),
             lighting: has(Setting::Lighting),
+            lighting_effects: has(Setting::LightingEffect),
+            lighting_linkage: has(Setting::LightingLinkage),
         }
     }
 }
@@ -129,6 +188,21 @@ mod tests {
             assert_eq!(level_report(model), LevelReport::Pushed { register: 0x2034 });
             assert!(Features::of(model).eq);
         }
+    }
+
+    #[test]
+    fn the_pd200w_has_live_and_lighting_but_no_eq_yet() {
+        let m = MicModel::Pd200w;
+        assert_eq!(register(m, Setting::Mute), Some(pd200w::MUTE));
+        assert_eq!(register(m, Setting::Gain), Some(pd200w::GAIN));
+        assert_eq!(register(m, Setting::Headphone), Some(pd200w::HEADPHONE_VOLUME));
+        assert_eq!(register(m, Setting::Monitor), Some(pd200w::MONITOR));
+        assert_eq!(register(m, Setting::NoiseCancellation), Some(pd200w::NC_ENABLE));
+        assert_eq!(register(m, Setting::Lighting), Some(pd200w::RGB_ENABLE));
+        assert_eq!(level_report(m), LevelReport::PushedPd200w { register: pd200w::LEVEL });
+        let f = Features::of(m);
+        assert!(f.mute && f.gain && f.monitor && f.headphone && f.noise_cancellation && f.lighting);
+        assert!(!f.eq && !f.dynamics && !f.lighting_linkage);
     }
 
     #[test]

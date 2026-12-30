@@ -10,6 +10,12 @@ use pd200x_core::{presets, Change, Device};
 
 use super::{CmdResult, Hub};
 
+#[derive(Clone, Default)]
+pub(super) struct Onboard {
+    pub tone: Option<Tone>,
+    pub lighting: Option<Lighting>,
+}
+
 impl Hub {
     /// Applies a change and remembers what the device cannot report.
     pub fn apply(&self, change: Change) -> CmdResult<()> {
@@ -19,12 +25,18 @@ impl Hub {
         // Saved is the whole tone or light: the rest has to be what the CLI may just have set.
         self.follow_settings();
         self.with_device(|d| d.apply(&change))?;
-        let onboard = self.onboard.lock().unwrap().as_mut().map(|(tone, lighting)| {
-            remember(tone, lighting, &change);
-            (tone.clone(), *lighting)
-        });
+        let onboard = {
+            let mut o = self.onboard.lock().unwrap();
+            if let Some(tone) = o.tone.as_mut() {
+                remember_tone(tone, &change);
+            }
+            if let Some(lighting) = o.lighting.as_mut() {
+                remember_lighting(lighting, &change);
+            }
+            o.clone()
+        };
         self.change_settings(|s| {
-            save_change(s, onboard.as_ref(), &change);
+            save_change(s, &onboard, &change);
             Ok(())
         })
     }
@@ -32,7 +44,7 @@ impl Hub {
     /// The tone as it is now: on the device, else as saved, else the default.
     pub(super) fn current_tone(&self) -> Tone {
         self.follow_settings();
-        let onboard = self.onboard.lock().unwrap().as_ref().map(|(t, _)| t.clone());
+        let onboard = self.onboard.lock().unwrap().tone.clone();
         onboard.or_else(|| self.settings().tone).unwrap_or_default()
     }
 
@@ -45,21 +57,28 @@ impl Hub {
         // nobody who sees `outdated` cleared gets the old values.
         let mut onboard = self.onboard.lock().unwrap();
         let changed = self.outdated.swap(false, Ordering::SeqCst);
-        let missing = Features::of(device.model()).eq && onboard.is_none();
+        let f = Features::of(device.model());
+        let missing = (f.eq && onboard.tone.is_none()) || (f.lighting && onboard.lighting.is_none());
         if changed || missing {
-            if let Some(read) = read_onboard(&device, &self.settings()) {
-                *onboard = Some(read);
+            let read = read_onboard(&device, &self.settings());
+            if read.tone.is_some() {
+                onboard.tone = read.tone;
+            }
+            if read.lighting.is_some() {
+                onboard.lighting = read.lighting;
             }
         }
     }
 }
 
-/// `None` where the model's registers are not known, or it did not answer.
-pub(super) fn read_onboard(device: &Device, settings: &Settings) -> Option<(Tone, Lighting)> {
-    let mut tone = device.read_tone().ok()?;
-    tone.source = presets::detect(&tone.eq, settings);
-    let lighting = device.read_lighting(settings.lighting.is_some_and(|l| l.linkage)).ok()?;
-    Some((tone, lighting))
+/// Each field is `None` where the model's registers are not known, or it did not answer.
+pub(super) fn read_onboard(device: &Device, settings: &Settings) -> Onboard {
+    let tone = device.read_tone().ok().map(|mut t| {
+        t.source = presets::detect(&t.eq, settings);
+        t
+    });
+    let lighting = device.read_lighting(settings.lighting.is_some_and(|l| l.linkage)).ok();
+    Onboard { tone, lighting }
 }
 
 /// Tone and lighting as saved, as device changes.
@@ -74,7 +93,14 @@ fn is_tone(change: &Change) -> bool {
 }
 
 fn is_lighting(change: &Change) -> bool {
-    matches!(change, Change::RgbEnabled(_) | Change::RgbBrightness(_) | Change::RgbColor(_) | Change::Linkage(_))
+    matches!(
+        change,
+        Change::RgbEnabled(_)
+            | Change::RgbBrightness(_)
+            | Change::RgbColor(_)
+            | Change::RgbEffect(_)
+            | Change::Linkage(_)
+    )
 }
 
 fn is_remembered(change: &Change) -> bool {
@@ -83,23 +109,23 @@ fn is_remembered(change: &Change) -> bool {
 
 /// Saves the whole tone or light the change belongs to as the microphone has it. Filling the rest
 /// with defaults would send a flat EQ the next time the saved sound is restored.
-pub(super) fn save_change(s: &mut Settings, onboard: Option<&(Tone, Lighting)>, change: &Change) {
-    match onboard {
-        Some((tone, _)) if is_tone(change) => s.tone = Some(tone.clone()),
-        Some((_, lighting)) if is_lighting(change) => s.lighting = Some(*lighting),
-        Some(_) => {}
-        None => {
-            // Not read from the microphone: only what was saved before can be kept up to date.
-            let (mut tone, mut lighting) = (s.tone.clone().unwrap_or_default(), s.lighting.unwrap_or_default());
-            remember(&mut tone, &mut lighting, change);
-            s.tone = s.tone.take().map(|_| tone);
-            s.lighting = s.lighting.map(|_| lighting);
+pub(super) fn save_change(s: &mut Settings, onboard: &Onboard, change: &Change) {
+    if is_tone(change) {
+        if let Some(tone) = &onboard.tone {
+            s.tone = Some(tone.clone());
+        } else if let Some(tone) = s.tone.as_mut() {
+            remember_tone(tone, change);
+        }
+    } else if is_lighting(change) {
+        if let Some(lighting) = onboard.lighting {
+            s.lighting = Some(lighting);
+        } else if let Some(lighting) = s.lighting.as_mut() {
+            remember_lighting(lighting, change);
         }
     }
 }
 
-/// Keeps tone and lighting up to date with a change.
-fn remember(tone: &mut Tone, lighting: &mut Lighting, change: &Change) {
+fn remember_tone(tone: &mut Tone, change: &Change) {
     match *change {
         Change::EqBand { index, band } => {
             tone.eq.resize(EQ_BANDS, band);
@@ -108,9 +134,21 @@ fn remember(tone: &mut Tone, lighting: &mut Lighting, change: &Change) {
         }
         Change::Compressor(d) => tone.compressor = d,
         Change::Limiter(d) => tone.limiter = d,
+        _ => {}
+    }
+}
+
+fn remember_lighting(lighting: &mut Lighting, change: &Change) {
+    match *change {
         Change::RgbEnabled(on) => lighting.enabled = on,
         Change::RgbBrightness(v) => lighting.brightness = v,
-        Change::RgbColor(c) => lighting.color = c,
+        Change::RgbColor(c) => {
+            lighting.color = c;
+            if c == pd200x_core::model::RgbColor::Rainbow {
+                lighting.effect = pd200x_core::model::RgbEffect::Rainbow;
+            }
+        }
+        Change::RgbEffect(e) => lighting.effect = e,
         Change::Linkage(on) => lighting.linkage = on,
         _ => {}
     }
@@ -123,9 +161,12 @@ mod tests {
 
     #[test]
     fn a_change_saves_the_tone_as_the_microphone_has_it() {
-        let onboard = (Tone { eq: presets::NATURAL.to_vec(), ..Tone::default() }, Lighting::default());
+        let onboard = Onboard {
+            tone: Some(Tone { eq: presets::NATURAL.to_vec(), ..Tone::default() }),
+            lighting: Some(Lighting::default()),
+        };
         let mut s = Settings::default();
-        save_change(&mut s, Some(&onboard), &Change::Compressor(onboard.0.compressor));
+        save_change(&mut s, &onboard, &Change::Compressor(onboard.tone.as_ref().unwrap().compressor));
         assert_eq!(s.tone.unwrap().eq, presets::NATURAL.to_vec());
         assert_eq!(s.lighting, None);
     }
@@ -133,11 +174,12 @@ mod tests {
     #[test]
     fn without_a_read_only_what_was_saved_follows() {
         let mut s = Settings { tone: Some(Tone::default()), ..Settings::default() };
-        save_change(&mut s, None, &Change::RgbColor(RgbColor::Blue));
-        save_change(&mut s, None, &Change::Compressor(Dynamics { enabled: true, threshold_db: -9.0 }));
+        let empty = Onboard::default();
+        save_change(&mut s, &empty, &Change::RgbColor(RgbColor::Blue));
+        save_change(&mut s, &empty, &Change::Compressor(Dynamics { enabled: true, threshold_db: -9.0 }));
         let band = presets::NATURAL[2];
-        save_change(&mut s, None, &Change::EqBand { index: 2, band });
-        save_change(&mut s, None, &Change::Gain(10));
+        save_change(&mut s, &empty, &Change::EqBand { index: 2, band });
+        save_change(&mut s, &empty, &Change::Gain(10));
         assert_eq!(s.lighting, None);
         let tone = s.tone.unwrap();
         assert_eq!(tone.compressor.threshold_db, -9.0);

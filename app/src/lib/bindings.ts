@@ -73,7 +73,7 @@ export const tauriEvents = {
 };
 
 /* Constants */
-export const DEFAULT_LIGHTING = {"brightness":60,"color":"rainbow","enabled":true,"linkage":false} as const;
+export const DEFAULT_LIGHTING = {"brightness":60,"color":"rainbow","effect":"fixed","enabled":true,"linkage":false} as const;
 
 export const DEFAULT_TONE = {"compressor":{"enabled":false,"thresholdDb":-20.0},"eq":[{"enabled":false,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"limiter":{"enabled":false,"thresholdDb":-3.0},"source":"flat"} as const;
 
@@ -86,10 +86,10 @@ export const PRESETS = [{"eq":[{"enabled":false,"filter":"peaking","frequency":3
 export const TARGET_PEAK_DB = -9.0 as const;
 
 /* Types */
-export type Change = { kind: "mute"; value: boolean } | { kind: "gain"; value: number } | { kind: "monitor"; value: boolean } | { kind: "headphone"; value: number } | { kind: "noiseCancellation"; value: boolean } | { kind: "ncStrength"; value: number } | { kind: "eqBand"; value: {
+export type Change = { kind: "mute"; value: boolean } | { kind: "gain"; value: number } | { kind: "monitor"; value: boolean } | { kind: "monitorMode"; value: MonitorMode } | { kind: "headphone"; value: number } | { kind: "noiseCancellation"; value: boolean } | { kind: "ncStrength"; value: number } | { kind: "eqBand"; value: {
 	index: number,
 	band: EqBand,
-} } | { kind: "compressor"; value: Dynamics } | { kind: "limiter"; value: Dynamics } | { kind: "rgbEnabled"; value: boolean } | { kind: "rgbBrightness"; value: number } | { kind: "rgbColor"; value: RgbColor } | { kind: "linkage"; value: boolean };
+} } | { kind: "compressor"; value: Dynamics } | { kind: "limiter"; value: Dynamics } | { kind: "rgbEnabled"; value: boolean } | { kind: "rgbBrightness"; value: number } | { kind: "rgbColor"; value: RgbColor } | { kind: "rgbEffect"; value: RgbEffect } | { kind: "linkage"; value: boolean };
 
 /**
  *  Error as the frontend sees it: a stable kind it translates, plus the
@@ -133,12 +133,19 @@ export type Features = {
 	mute: boolean,
 	gain: boolean,
 	monitor: boolean,
+	/**  Independent mic / computer headphone routing (PD200W). */
+	monitorModes: boolean,
 	headphone: boolean,
 	noiseCancellation: boolean,
+	/**  Three discrete noise cancellation levels instead of a 0–40 slider (PD200W). */
+	discreteNc: boolean,
 	eq: boolean,
 	/**  Compressor and limiter. */
 	dynamics: boolean,
 	lighting: boolean,
+	/**  Multiple RGB effects such as breathing (PD200W). */
+	lightingEffects: boolean,
+	lightingLinkage: boolean,
 };
 
 /**  Shape of an EQ band. The numbers are the firmware's. */
@@ -152,11 +159,26 @@ export type Level = {
 	clipping: boolean,
 };
 
-export type Lighting = {
+export type Lighting = Lighting_Serialize | Lighting_Deserialize;
+
+export type Lighting_Deserialize = {
 	enabled: boolean,
 	/**  0–100. */
 	brightness: number,
 	color: RgbColor,
+	/**  Lighting effect (static, rainbow loop, breathing); used on PD200W. */
+	effect?: RgbEffect,
+	/**  The ring goes dark while the microphone is muted. */
+	linkage: boolean,
+};
+
+export type Lighting_Serialize = {
+	enabled: boolean,
+	/**  0–100. */
+	brightness: number,
+	color: RgbColor,
+	/**  Lighting effect (static, rainbow loop, breathing); used on PD200W. */
+	effect: RgbEffect,
 	/**  The ring goes dark while the microphone is muted. */
 	linkage: boolean,
 };
@@ -165,18 +187,52 @@ export type Lighting = {
  *  What the microphone reports when asked; the knob and the buttons on the
  *  device change these too.
  */
-export type LiveState = {
+export type LiveState = LiveState_Serialize | LiveState_Deserialize;
+
+/**
+ *  What the microphone reports when asked; the knob and the buttons on the
+ *  device change these too.
+ */
+export type LiveState_Deserialize = {
 	mute: boolean,
 	/**  0–100, the hardware preamp (0 … about +42 dB). */
 	gain: number,
 	/**  Hear yourself on the headphone output. */
 	monitor: boolean,
+	/**  Detailed headphone routing on models that support it (PD200W). */
+	monitorMode?: MonitorMode | null,
 	/**  0–100. */
 	headphone: number,
 	noiseCancellation: boolean,
 	/**  0–40. */
 	ncStrength: number,
+	/**  Battery percentage (0–100) on wireless models (PD200W). */
+	battery?: number | null,
 };
+
+/**
+ *  What the microphone reports when asked; the knob and the buttons on the
+ *  device change these too.
+ */
+export type LiveState_Serialize = {
+	mute: boolean,
+	/**  0–100, the hardware preamp (0 … about +42 dB). */
+	gain: number,
+	/**  Hear yourself on the headphone output. */
+	monitor: boolean,
+	/**  Detailed headphone routing on models that support it (PD200W). */
+	monitorMode: MonitorMode | null,
+	/**  0–100. */
+	headphone: number,
+	noiseCancellation: boolean,
+	/**  0–40. */
+	ncStrength: number,
+	/**  Battery percentage (0–100) on wireless models (PD200W). */
+	battery: number | null,
+};
+
+/**  Headphone jack routing on models with independent mic/computer monitoring (PD200W, register 0x20AF). */
+export type MonitorMode = "off" | "mic" | "computer" | "both";
 
 /**  An EQ the user saved under a name. */
 export type Profile = {
@@ -236,6 +292,9 @@ export type RecordingStatus_Serialize = {
 /**  The colours of the ring light, in firmware order. */
 export type RgbColor = "white" | "red" | "orange" | "yellow" | "green" | "cyan" | "blue" | "purple" | "rainbow";
 
+/**  RGB lighting effect on models that support multiple effects (PD200W). */
+export type RgbEffect = "fixed" | "rainbow" | "breathing";
+
 /**  Everything for one use (meeting, stream, …) under a name, switched together. */
 export type Scene = Scene_Serialize | Scene_Deserialize;
 
@@ -250,7 +309,7 @@ export type Scene_Deserialize = {
 	boostDb?: number | null,
 	/**  `None` on a model whose EQ is not mapped. */
 	tone?: Tone_Deserialize | null,
-	lighting?: Lighting | null,
+	lighting?: Lighting_Deserialize | null,
 };
 
 /**  Everything for one use (meeting, stream, …) under a name, switched together. */
@@ -264,7 +323,7 @@ export type Scene_Serialize = {
 	boostDb: number | null,
 	/**  `None` on a model whose EQ is not mapped. */
 	tone: Tone_Serialize | null,
-	lighting: Lighting | null,
+	lighting: Lighting_Serialize | null,
 };
 
 /**  Everything the app keeps in `settings.json`. */
@@ -277,7 +336,7 @@ export type Settings_Deserialize = {
 	 *  written to the microphone when it is plugged in.
 	 */
 	tone?: Tone_Deserialize | null,
-	lighting?: Lighting | null,
+	lighting?: Lighting_Deserialize | null,
 	profiles?: Profile[],
 	scenes?: Scene_Deserialize[],
 	/**
@@ -296,7 +355,7 @@ export type Settings_Serialize = {
 	 *  written to the microphone when it is plugged in.
 	 */
 	tone: Tone_Serialize | null,
-	lighting: Lighting | null,
+	lighting: Lighting_Serialize | null,
 	profiles: Profile[],
 	scenes: Scene_Serialize[],
 	/**
@@ -317,7 +376,7 @@ export type Snapshot = Snapshot_Serialize | Snapshot_Deserialize;
 /**  What the window shows; polled about once a second. */
 export type Snapshot_Deserialize = {
 	/**  `None` while no microphone is open. */
-	live?: LiveState | null,
+	live?: LiveState_Deserialize | null,
 	/**  `None` while no microphone is open. */
 	device?: DeviceInfo | null,
 	/**  Why there is no microphone (an error kind), `None` when connected. */
@@ -348,7 +407,7 @@ export type Snapshot_Deserialize = {
 	/**  EQ and dynamics as the microphone has them (read when it connects). */
 	tone?: Tone_Deserialize | null,
 	/**  The ring light as the microphone has it. */
-	lighting?: Lighting | null,
+	lighting?: Lighting_Deserialize | null,
 	/**  The id of the scene that is set now, if any. */
 	scene?: string | null,
 	settings: Settings_Deserialize,
@@ -357,7 +416,7 @@ export type Snapshot_Deserialize = {
 /**  What the window shows; polled about once a second. */
 export type Snapshot_Serialize = {
 	/**  `None` while no microphone is open. */
-	live: LiveState | null,
+	live: LiveState_Serialize | null,
 	/**  `None` while no microphone is open. */
 	device: DeviceInfo | null,
 	/**  Why there is no microphone (an error kind), `None` when connected. */
@@ -388,7 +447,7 @@ export type Snapshot_Serialize = {
 	/**  EQ and dynamics as the microphone has them (read when it connects). */
 	tone: Tone_Serialize | null,
 	/**  The ring light as the microphone has it. */
-	lighting: Lighting | null,
+	lighting: Lighting_Serialize | null,
 	/**  The id of the scene that is set now, if any. */
 	scene: string | null,
 	settings: Settings_Serialize,

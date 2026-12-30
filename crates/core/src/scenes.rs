@@ -93,9 +93,11 @@ mod tests {
             mute: false,
             gain: 80,
             monitor: false,
+            monitor_mode: None,
             headphone: 50,
             noise_cancellation: true,
             nc_strength: 12,
+            battery: None,
         };
         let tone = Tone { eq: presets::NATURAL.to_vec(), source: Some("natural".into()), ..Tone::default() };
         let light = Lighting { color: RgbColor::Red, ..Lighting::default() };

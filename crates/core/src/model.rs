@@ -152,6 +152,8 @@ pub enum MicModel {
     /// PD200X and PD200XS, the models the protocol was captured from.
     #[default]
     Pd200x,
+    /// PD200W (USB 352f:0411 and 2.4 GHz wireless receiver 352f:040e).
+    Pd200w,
     Pd300x,
     Pd100x,
 }
@@ -159,6 +161,7 @@ pub enum MicModel {
 impl MicModel {
     pub fn from_product_id(pid: u16) -> MicModel {
         match pid {
+            0x0411 | 0x040E => MicModel::Pd200w,
             0x0008 => MicModel::Pd300x,
             0x0108 | 0x010C => MicModel::Pd100x,
             _ => MicModel::Pd200x,
@@ -168,9 +171,75 @@ impl MicModel {
     pub fn name(self) -> &'static str {
         match self {
             MicModel::Pd200x => "PD200X",
+            MicModel::Pd200w => "PD200W",
             MicModel::Pd300x => "PD300X",
             MicModel::Pd100x => "PD100X",
         }
+    }
+}
+
+/// RGB lighting effect on models that support multiple effects (PD200W).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum RgbEffect {
+    #[default]
+    Fixed,
+    Rainbow,
+    Breathing,
+}
+
+impl RgbEffect {
+    pub fn code(self) -> u16 {
+        match self {
+            RgbEffect::Fixed => 0,
+            RgbEffect::Rainbow => 1,
+            RgbEffect::Breathing => 2,
+        }
+    }
+
+    pub fn from_code(code: u16) -> RgbEffect {
+        match code {
+            1 => RgbEffect::Rainbow,
+            2 => RgbEffect::Breathing,
+            _ => RgbEffect::Fixed,
+        }
+    }
+}
+
+/// Headphone jack routing on models with independent mic/computer monitoring (PD200W, register 0x20AF).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum MonitorMode {
+    Off,
+    Mic,
+    Computer,
+    #[default]
+    Both,
+}
+
+impl MonitorMode {
+    pub fn code(self) -> u16 {
+        match self {
+            MonitorMode::Off => 4,
+            MonitorMode::Mic => 5,
+            MonitorMode::Computer => 6,
+            MonitorMode::Both => 7,
+        }
+    }
+
+    pub fn from_code(code: u16) -> MonitorMode {
+        match code & 0x3 {
+            0 => MonitorMode::Off,
+            1 => MonitorMode::Mic,
+            2 => MonitorMode::Computer,
+            _ => MonitorMode::Both,
+        }
+    }
+
+    pub fn has_mic(self) -> bool {
+        matches!(self, MonitorMode::Mic | MonitorMode::Both)
     }
 }
 
@@ -182,13 +251,16 @@ pub struct Lighting {
     /// 0–100.
     pub brightness: u8,
     pub color: RgbColor,
+    /// Lighting effect (static, rainbow loop, breathing); used on PD200W.
+    #[serde(default)]
+    pub effect: RgbEffect,
     /// The ring goes dark while the microphone is muted.
     pub linkage: bool,
 }
 
 impl Default for Lighting {
     fn default() -> Self {
-        Lighting { enabled: true, brightness: 60, color: RgbColor::Rainbow, linkage: false }
+        Lighting { enabled: true, brightness: 60, color: RgbColor::Rainbow, effect: RgbEffect::Fixed, linkage: false }
     }
 }
 
@@ -203,11 +275,17 @@ pub struct LiveState {
     pub gain: u8,
     /// Hear yourself on the headphone output.
     pub monitor: bool,
+    /// Detailed headphone routing on models that support it (PD200W).
+    #[serde(default)]
+    pub monitor_mode: Option<MonitorMode>,
     /// 0–100.
     pub headphone: u8,
     pub noise_cancellation: bool,
     /// 0–40.
     pub nc_strength: u8,
+    /// Battery percentage (0–100) on wireless models (PD200W).
+    #[serde(default)]
+    pub battery: Option<u8>,
 }
 
 /// EQ, compressor and limiter, as read from the device or remembered.
@@ -340,6 +418,8 @@ mod tests {
     #[test]
     fn models_by_product_id() {
         assert_eq!(MicModel::from_product_id(0x0104), MicModel::Pd200x);
+        assert_eq!(MicModel::from_product_id(0x0411), MicModel::Pd200w);
+        assert_eq!(MicModel::from_product_id(0x040E), MicModel::Pd200w);
         assert_eq!(MicModel::from_product_id(0x0008), MicModel::Pd300x);
         assert_eq!(MicModel::from_product_id(0x0108), MicModel::Pd100x);
         assert_eq!(MicModel::from_product_id(0x010C), MicModel::Pd100x);

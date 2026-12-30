@@ -182,5 +182,16 @@
   "recording_slot": "Aufnahme {slot}",
   "recording_empty_compare": "Zum Vergleichen: etwas ändern, dasselbe noch einmal sprechen und zwischen A und B wechseln.",
   "sound_profile_export": "Profil {name} als Datei speichern",
-  "sound_profile_exported": "Profil „{name}“ gespeichert"
+  "sound_profile_exported": "Profil „{name}“ gespeichert",
+  "basics_monitor_mode_off": "Aus",
+  "basics_monitor_mode_mic": "Mikro",
+  "basics_monitor_mode_computer": "PC",
+  "basics_monitor_mode_both": "Mikro + PC",
+  "basics_nc_slight": "Leicht",
+  "basics_nc_moderate": "Mittel",
+  "basics_nc_aggressive": "Stark",
+  "light_effect": "Effekt",
+  "light_effect_fixed": "Statisch",
+  "light_effect_rainbow": "Regenbogen",
+  "light_effect_breathing": "Atmend"
 }

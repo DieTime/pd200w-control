@@ -39,6 +39,12 @@ export function withChange(snapshot: Snapshot, change: Change): Snapshot {
     case "monitor":
       if (live) live.monitor = change.value;
       break;
+    case "monitorMode":
+      if (live) {
+        live.monitorMode = change.value;
+        live.monitor = change.value === "mic" || change.value === "both";
+      }
+      break;
     case "headphone":
       if (live) live.headphone = change.value;
       break;
@@ -67,7 +73,13 @@ export function withChange(snapshot: Snapshot, change: Change): Snapshot {
       for (const l of lights()) l.brightness = change.value;
       break;
     case "rgbColor":
-      for (const l of lights()) l.color = change.value;
+      for (const l of lights()) {
+        l.color = change.value;
+        if (change.value === "rainbow") l.effect = "rainbow";
+      }
+      break;
+    case "rgbEffect":
+      for (const l of lights()) l.effect = change.value;
       break;
     case "linkage":
       for (const l of lights()) l.linkage = change.value;

@@ -9,7 +9,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use super::*;
 use pd200x_core::changes::tone_changes;
-use pd200x_core::model::{Dynamics, MicModel, RgbColor};
+use pd200x_core::model::{Dynamics, Lighting, MicModel, RgbColor, Tone};
 use pd200x_core::protocol::reg;
 use pd200x_core::recording::{self as wav, Process};
 use pd200x_core::sim::Simulator;
@@ -134,6 +134,31 @@ fn reads_the_device_state_on_connect() {
     assert_eq!(hub.snapshot().lighting.unwrap().color, RgbColor::Red);
     hub.apply_eq("deep").unwrap();
     assert_eq!(hub.snapshot().tone.unwrap().source.as_deref(), Some("deep"));
+}
+
+#[test]
+fn a_pd200w_reads_and_saves_lighting_without_tone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let sim = Simulator::pd200w_with_defaults();
+    let s2 = sim.clone();
+    let hub = Hub::new(
+        tmp.path().to_path_buf(),
+        native(),
+        Box::new(FakePipeWire),
+        Box::new(FakeSpawner),
+        Box::new(move || Ok(Device::with_model(Box::new(s2.clone()), MicModel::Pd200w))),
+    );
+    hub.connect();
+    let snap = hub.snapshot();
+    let device = snap.device.unwrap();
+    assert_eq!(device.model, "PD200W");
+    assert!(device.features.gain && device.features.lighting && !device.features.eq && !device.features.dynamics);
+    assert!(snap.tone.is_none());
+    let light = snap.lighting.unwrap();
+    assert_eq!((light.color, light.effect), (RgbColor::Purple, pd200x_core::model::RgbEffect::Rainbow));
+    hub.apply(Change::RgbColor(RgbColor::Cyan)).unwrap();
+    assert_eq!(hub.snapshot().lighting.unwrap().color, RgbColor::Cyan);
+    assert_eq!(store::load(tmp.path()).unwrap().lighting.unwrap().color, RgbColor::Cyan);
 }
 
 #[test]

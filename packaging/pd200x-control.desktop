@@ -6,7 +6,7 @@ Comment=Control the Maono PD200X/PD200XS, PD100X and PD300X microphones
 Exec=@BIN_DIR@/pd200x-control.AppImage
 Icon=pd200x-control
 Categories=AudioVideo;Audio;Settings;
-Keywords=maono;pd200x;pd200xs;pd100x;pd300x;microphone;mic;gain;eq;rgb;
+Keywords=maono;pd200x;pd200xs;pd200w;pd100x;pd300x;microphone;mic;gain;eq;rgb;
 StartupWMClass=pd200x-control
 Actions=toggle-mute;
 

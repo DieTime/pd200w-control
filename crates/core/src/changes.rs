@@ -5,11 +5,11 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 use crate::model::{
-    Dynamics, EqBand, Lighting, MicModel, RgbColor, Tone, COMPRESSOR_MIN_DB, EQ_BANDS, HPF_INDEX, LIMITER_MIN_DB,
-    LPF_INDEX,
+    Dynamics, EqBand, Lighting, MicModel, MonitorMode, RgbColor, RgbEffect, Tone, COMPRESSOR_MIN_DB, EQ_BANDS,
+    HPF_INDEX, LIMITER_MIN_DB, LPF_INDEX,
 };
 use crate::protocol::{self, reg, Packet};
-use crate::registers::{self, Setting};
+use crate::registers::{self, pd200w, Setting};
 use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +19,7 @@ pub enum Change {
     Mute(bool),
     Gain(u8),
     Monitor(bool),
+    MonitorMode(MonitorMode),
     Headphone(u8),
     NoiseCancellation(bool),
     NcStrength(u8),
@@ -28,6 +29,7 @@ pub enum Change {
     RgbEnabled(bool),
     RgbBrightness(u8),
     RgbColor(RgbColor),
+    RgbEffect(RgbEffect),
     Linkage(bool),
 }
 
@@ -62,14 +64,15 @@ pub fn setting(change: &Change) -> Setting {
         Change::Mute(_) => Setting::Mute,
         Change::Gain(_) => Setting::Gain,
         Change::Monitor(_) => Setting::Monitor,
+        Change::MonitorMode(_) => Setting::MonitorMode,
         Change::Headphone(_) => Setting::Headphone,
         Change::NoiseCancellation(_) | Change::NcStrength(_) => Setting::NoiseCancellation,
         Change::EqBand { .. } => Setting::Eq,
         Change::Compressor(_) => Setting::Compressor,
         Change::Limiter(_) => Setting::Limiter,
-        Change::RgbEnabled(_) | Change::RgbBrightness(_) | Change::RgbColor(_) | Change::Linkage(_) => {
-            Setting::Lighting
-        }
+        Change::RgbEnabled(_) | Change::RgbBrightness(_) | Change::RgbColor(_) => Setting::Lighting,
+        Change::RgbEffect(_) => Setting::LightingEffect,
+        Change::Linkage(_) => Setting::LightingLinkage,
     }
 }
 
@@ -92,6 +95,9 @@ pub fn validate_on(change: &Change, model: MicModel) -> Result<()> {
 /// The packets for one change on `model`: [`steps`], with the colour numbered for it and the
 /// single-register settings at the model's register. Call [`validate_on`] first.
 pub fn steps_on(change: &Change, model: MicModel) -> Vec<Step> {
+    if model == MicModel::Pd200w {
+        return steps_pd200w(change);
+    }
     let at = |s: Setting, value: u16| match registers::register(model, s) {
         Some(r) => vec![set(r, value)],
         None => Vec::new(),
@@ -102,6 +108,25 @@ pub fn steps_on(change: &Change, model: MicModel) -> Vec<Step> {
         Change::Headphone(v) => at(Setting::Headphone, u16::from(v.min(100))),
         Change::RgbColor(c) => vec![set(reg::RGB_COLOR, c.code_on(model))],
         _ => steps(change),
+    }
+}
+
+fn steps_pd200w(change: &Change) -> Vec<Step> {
+    match *change {
+        Change::Mute(on) => vec![set(pd200w::MUTE, flag(on))],
+        Change::Gain(v) => vec![set(pd200w::GAIN, protocol::encode_scale20(v))],
+        // Bitmask: 0x4 base + 0x2 computer audio + 0x1 mic monitoring.
+        Change::Monitor(on) => vec![set(pd200w::MONITOR, if on { 7 } else { 6 })],
+        Change::MonitorMode(mode) => vec![set(pd200w::MONITOR, mode.code())],
+        Change::Headphone(v) => vec![set(pd200w::HEADPHONE_VOLUME, protocol::encode_scale20(v))],
+        Change::NoiseCancellation(on) => vec![set(pd200w::NC_ENABLE, flag(on))],
+        Change::NcStrength(v) => vec![set(pd200w::NC_LEVEL, protocol::encode_pd200w_nc_level(v))],
+        Change::RgbEnabled(on) => vec![set(pd200w::RGB_ENABLE, flag(on))],
+        Change::RgbBrightness(v) => vec![set(pd200w::RGB_BRIGHTNESS, protocol::encode_scale20(v))],
+        Change::RgbColor(RgbColor::Rainbow) => vec![set(pd200w::RGB_EFFECT, RgbEffect::Rainbow.code())],
+        Change::RgbColor(c) => vec![set(pd200w::RGB_COLOR, c.code())],
+        Change::RgbEffect(effect) => vec![set(pd200w::RGB_EFFECT, effect.code())],
+        Change::Linkage(_) | Change::EqBand { .. } | Change::Compressor(_) | Change::Limiter(_) => Vec::new(),
     }
 }
 
@@ -129,6 +154,7 @@ pub fn steps(change: &Change) -> Vec<Step> {
         Change::RgbBrightness(v) => vec![set(reg::RGB_BRIGHTNESS, u16::from(v.min(100)))],
         Change::RgbColor(c) => vec![set(reg::RGB_COLOR, c.code())],
         Change::Linkage(on) => vec![set(reg::LIGHTING_LINKAGE, flag(on))],
+        Change::MonitorMode(_) | Change::RgbEffect(_) => Vec::new(),
     }
 }
 
@@ -165,12 +191,16 @@ pub fn tone_changes(tone: &Tone) -> Vec<Change> {
 
 /// All changes that bring the lighting onto the device.
 pub fn lighting_changes(l: &Lighting) -> Vec<Change> {
-    vec![
+    let mut out = vec![
         Change::RgbEnabled(l.enabled),
         Change::RgbColor(l.color),
         Change::RgbBrightness(l.brightness),
         Change::Linkage(l.linkage),
-    ]
+    ];
+    if l.effect == RgbEffect::Breathing {
+        out.push(Change::RgbEffect(l.effect));
+    }
+    out
 }
 
 #[cfg(test)]

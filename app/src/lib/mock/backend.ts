@@ -48,7 +48,16 @@ function fail(kind: string, message = kind): never {
 export function initialState(): MockState {
   return {
     snapshot: {
-      live: { mute: false, gain: 100, monitor: true, headphone: 41, noiseCancellation: false, ncStrength: 21 },
+      live: {
+        mute: false,
+        gain: 100,
+        monitor: true,
+        monitorMode: null,
+        headphone: 41,
+        noiseCancellation: false,
+        ncStrength: 21,
+        battery: null,
+      },
       device: { model: "PD200X", features: { ...ALL_FEATURES } },
       problem: null,
       boostDb: 0,
@@ -60,7 +69,7 @@ export function initialState(): MockState {
       muteCommand: "/usr/bin/pd200x-control --toggle-mute",
       // As a microphone reports it: flat EQ, cyan ring
       tone: { ...(structuredClone(DEFAULT_TONE) as unknown as Tone), source: "flat" },
-      lighting: { enabled: true, brightness: 70, color: "cyan", linkage: false },
+      lighting: { enabled: true, brightness: 70, color: "cyan", effect: "fixed", linkage: false },
       scene: null,
       settings: { tone: null, lighting: null, profiles: [], scenes: [], restoreOnConnect: false, boostDb: 10 },
     },

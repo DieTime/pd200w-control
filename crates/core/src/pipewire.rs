@@ -69,11 +69,12 @@ pub struct Source {
 }
 
 /// A capture node of the microphone: Maono (its vendor id, or the name when the device reports
-/// one) and the model, from the product (`PD200X_Podcast_Microphone`) or, for the PD300X that
-/// calls itself "Maono Dynamic Microphone", from the serial (`PD300X…`).
+/// one) and the model, from the product (`PD200X_Podcast_Microphone`, `Maono_PD200W_Mic_USB`,
+/// `Maono_Wireless_Mic_RX`) or, for the PD300X that calls itself "Maono Dynamic Microphone",
+/// from the serial (`PD300X…`).
 fn is_microphone(name: &str) -> bool {
     (name.contains("352f") || name.contains("maono"))
-        && ["pd100x", "pd200x", "pd300x"].iter().any(|model| name.contains(model))
+        && ["pd100x", "pd200x", "pd200w", "pd300x", "wireless_mic_rx"].iter().any(|model| name.contains(model))
 }
 
 /// The microphone's capture node in `pw-dump` output.
@@ -296,6 +297,14 @@ mod tests {
         // As in the hardware dump of vidhanio/vidhanix (#25)
         let dump = r#"[{"id": 52, "info": {"props": {"media.class": "Audio/Source", "node.name": "alsa_input.usb-352f_PD100X_Podcast_Microphone_000000000000-00.mono-fallback"}}}]"#;
         assert_eq!(find_source(dump), Some(52));
+    }
+
+    #[test]
+    fn finds_both_pd200w_sources() {
+        let usb = r#"[{"id": 74, "info": {"props": {"media.class": "Audio/Source", "node.name": "alsa_input.usb-Shenzhen_Maono_Technology_Co._Ltd._Maono_PD200W_Mic_USB_MCT250728274-00.mono-fallback"}}}]"#;
+        let rx = r#"[{"id": 146, "info": {"props": {"media.class": "Audio/Source", "node.name": "alsa_input.usb-Shenzhen_Maono_Technology_Co._Ltd._Maono_Wireless_Mic_RX_MCT250728274-00.analog-stereo"}}}]"#;
+        assert_eq!(find_source(usb), Some(74));
+        assert_eq!(find_source(rx), Some(146));
     }
 
     #[test]

@@ -21,7 +21,7 @@ impl Hub {
         };
         let tone = Tone { source: Some(id.to_string()), eq, ..self.current_tone() };
         self.with_device(|d| d.apply_all(&tone_changes(&tone)))?;
-        if let Some((t, _)) = self.onboard.lock().unwrap().as_mut() {
+        if let Some(t) = self.onboard.lock().unwrap().tone.as_mut() {
             *t = tone.clone();
         }
         self.change_settings(|s| {
@@ -43,7 +43,7 @@ impl Hub {
             s.tone = Some(Tone { source: Some(id.clone()), ..tone.clone() });
             Ok(id)
         })?;
-        if let Some((t, _)) = self.onboard.lock().unwrap().as_mut() {
+        if let Some(t) = self.onboard.lock().unwrap().tone.as_mut() {
             t.source = Some(id.clone());
         }
         Ok(Profile { id, name: name.to_string(), eq: tone.eq })
@@ -116,7 +116,7 @@ impl Hub {
     /// Looks again which profile the microphone's EQ is, unless it has a source that `keeps`:
     /// another one may sound the same.
     fn detect_source_unless(&self, keeps: impl Fn(&str) -> bool) {
-        if let Some((t, _)) = self.onboard.lock().unwrap().as_mut() {
+        if let Some(t) = self.onboard.lock().unwrap().tone.as_mut() {
             if !t.source.as_deref().is_some_and(keeps) {
                 t.source = presets::detect(&t.eq, &self.settings());
             }

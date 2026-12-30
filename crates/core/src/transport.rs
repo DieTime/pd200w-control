@@ -47,12 +47,18 @@ pub fn find_system_hidraw() -> Option<(PathBuf, MicModel)> {
 
 pub struct Hidraw {
     file: File,
+    /// PD200W declares Report ID 0xC4 (64 bytes starting at `C4`) instead of 0x4B (65 bytes).
+    strip_report_4b: bool,
 }
 
 impl Hidraw {
     pub fn open(path: &Path) -> Result<Hidraw> {
+        Hidraw::open_with_framing(path, false)
+    }
+
+    fn open_with_framing(path: &Path, strip_report_4b: bool) -> Result<Hidraw> {
         match OpenOptions::new().read(true).write(true).open(path) {
-            Ok(file) => Ok(Hidraw { file }),
+            Ok(file) => Ok(Hidraw { file, strip_report_4b }),
             Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
                 Err(Error::PermissionDenied(path.display().to_string()))
             }
@@ -64,14 +70,16 @@ impl Hidraw {
     /// Opens the microphone if it is plugged in.
     pub fn open_system() -> Result<(Hidraw, MicModel)> {
         let (path, model) = find_system_hidraw().ok_or(Error::NotFound)?;
-        Ok((Hidraw::open(&path)?, model))
+        Ok((Hidraw::open_with_framing(&path, model == MicModel::Pd200w)?, model))
     }
 }
 
 impl Transport for Hidraw {
     fn send(&self, packet: &Packet) -> io::Result<()> {
         // hidraw takes the report id as the first byte, like hidapi's write.
-        (&self.file).write_all(packet)
+        // PD200W uses 0xC4 as its report id (64 bytes), so omit the leading 0x4B.
+        let wire: &[u8] = if self.strip_report_4b { &packet[1..] } else { packet };
+        (&self.file).write_all(wire)
     }
 
     fn recv(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
@@ -140,6 +148,18 @@ mod tests {
 
     fn node_with(sys: &Path, name: &str, pid: &str) {
         node(sys, name, &format!("HID_ID=0003:0000352F:{pid}\nHID_NAME=PD100X Podcast Microphone\n"));
+    }
+
+    #[test]
+    fn finds_both_pd200w_ids() {
+        for (pid, node) in [("00000411", "hidraw10"), ("0000040E", "hidraw11")] {
+            let tmp = tempfile::tempdir().unwrap();
+            node_with(tmp.path(), node, pid);
+            assert_eq!(
+                find_hidraw(tmp.path(), Path::new("/dev")),
+                Some((PathBuf::from(format!("/dev/{node}")), MicModel::Pd200w))
+            );
+        }
     }
 
     #[test]
