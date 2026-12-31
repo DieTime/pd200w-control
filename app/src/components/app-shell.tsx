@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Battery, Mic, MicOff, Radio, Usb } from "lucide-react";
+import { Battery, BatteryCharging, Mic, MicOff, Radio, Usb } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -22,6 +22,7 @@ function DeviceChip() {
   const { data } = useSnapshot();
   const connected = !!data?.live;
   const battery = data?.live?.battery ?? null;
+  const charging = data?.live?.charging ?? false;
   const wireless = data?.live?.wireless ?? null;
   return (
     <div className="flex items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-[13px] text-muted-foreground">
@@ -36,7 +37,11 @@ function DeviceChip() {
       <span className="max-md:hidden">{connected ? m.device_connected() : m.device_disconnected()}</span>
       {battery !== null && (
         <span className="flex items-center gap-1 border-l pl-2 font-mono text-xs text-foreground tabular-nums">
-          <Battery className="size-3.5 text-muted-foreground" aria-hidden />
+          {charging ? (
+            <BatteryCharging className="size-3.5 text-success" aria-hidden />
+          ) : (
+            <Battery className="size-3.5 text-muted-foreground" aria-hidden />
+          )}
           {battery}%
         </span>
       )}

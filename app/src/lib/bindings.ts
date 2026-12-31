@@ -212,6 +212,8 @@ export type LiveState_Deserialize = {
 	ncStrength: number,
 	/**  Battery percentage (0–100) on wireless models (PD200W). */
 	battery?: number | null,
+	/**  Whether the battery is actively charging (PD200W, register 0x0049). */
+	charging?: boolean | null,
 	/**  `true` when connected via the 2.4 GHz wireless receiver, `false` over USB (PD200W). */
 	wireless?: boolean | null,
 };
@@ -235,6 +237,8 @@ export type LiveState_Serialize = {
 	ncStrength: number,
 	/**  Battery percentage (0–100) on wireless models (PD200W). */
 	battery: number | null,
+	/**  Whether the battery is actively charging (PD200W, register 0x0049). */
+	charging: boolean | null,
 	/**  `true` when connected via the 2.4 GHz wireless receiver, `false` over USB (PD200W). */
 	wireless: boolean | null,
 };

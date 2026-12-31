@@ -74,7 +74,8 @@ pub fn status(device: Option<&Connected>, source: Option<&Source>, settings: &Se
             };
             out.push(format!("{model}{link}  connected"));
             if let Some(bat) = s.battery {
-                out.push(format!("  Battery       {bat} %"));
+                let suffix = if s.charging == Some(true) { " (charging)" } else { "" };
+                out.push(format!("  Battery       {bat} %{suffix}"));
             }
             out.push(format!("  Mute          {}", known(f.mute, on(s.mute).into())));
             out.push(format!("  Gain          {}", known(f.gain, format!("{} / 100", s.gain))));
@@ -179,6 +180,7 @@ mod tests {
             noise_cancellation: false,
             nc_strength: 34,
             battery: None,
+            charging: None,
             wireless: None,
         };
         let settings = Settings {
@@ -212,6 +214,7 @@ mod tests {
             noise_cancellation: false,
             nc_strength: 0,
             battery: None,
+            charging: None,
             wireless: None,
         };
         let pd300x = Connected { model: "PD300X", features: Features::of(MicModel::Pd300x), live: &live };

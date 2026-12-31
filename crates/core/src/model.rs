@@ -339,6 +339,9 @@ pub struct LiveState {
     /// Battery percentage (0–100) on wireless models (PD200W).
     #[serde(default)]
     pub battery: Option<u8>,
+    /// Whether the battery is actively charging (PD200W, register 0x0049).
+    #[serde(default)]
+    pub charging: Option<bool>,
     /// `true` when connected via the 2.4 GHz wireless receiver, `false` over USB (PD200W).
     #[serde(default)]
     pub wireless: Option<bool>,

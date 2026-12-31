@@ -99,6 +99,7 @@ mod tests {
             noise_cancellation: true,
             nc_strength: 12,
             battery: None,
+            charging: None,
             wireless: None,
         };
         let tone = Tone { eq: presets::NATURAL.to_vec(), source: Some("natural".into()), ..Tone::default() };

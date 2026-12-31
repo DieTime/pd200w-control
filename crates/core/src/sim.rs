@@ -125,6 +125,7 @@ impl Simulator {
         for (r, v) in [
             (pd200w::PRODUCT_ID, 0x0411),
             (pd200w::BATTERY, 85),
+            (pd200w::CHARGING, 1),
             (pd200w::GAIN, 20),
             (pd200w::HEADPHONE_VOLUME, 20),
             (pd200w::MONITOR, 7),

@@ -36,6 +36,8 @@ pub mod pd200w {
     pub const BATTERY: u16 = 0x0042;
     /// Live level, pushed ~10 times a second as 0–60 dB above −60 dBFS (low byte on USB, both bytes on RX).
     pub const LEVEL: u16 = 0x0044;
+    /// 0 = not charging, 1 = actively charging (works over both USB and 2.4 GHz RX).
+    pub const CHARGING: u16 = 0x0049;
     /// Active scene / custom EQ slot (0x0000 Original, 0x0001+ Custom, bit 0x8000 commits slot).
     pub const SCENE: u16 = 0x2022;
     /// Custom slot id used when writing EQ bands.

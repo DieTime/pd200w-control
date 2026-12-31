@@ -206,6 +206,7 @@ impl Device {
         if self.model == MicModel::Pd200w {
             let monitor_mode = MonitorMode::from_code(self.query(pd200w::MONITOR)?);
             let battery = self.query(pd200w::BATTERY)?.min(100) as u8;
+            let charging = self.query(pd200w::CHARGING)? != 0;
             let wireless = self.query(pd200w::PRODUCT_ID)? == 0x040E;
             return Ok(LiveState {
                 mute: self.read_mute()?,
@@ -216,6 +217,7 @@ impl Device {
                 noise_cancellation: self.query(pd200w::NC_ENABLE)? != 0,
                 nc_strength: protocol::decode_pd200w_nc_level(self.query(pd200w::NC_LEVEL)?),
                 battery: Some(battery),
+                charging: Some(charging),
                 wireless: Some(wireless),
             });
         }
@@ -233,6 +235,7 @@ impl Device {
             noise_cancellation: nc.is_some_and(|v| v != 0),
             nc_strength,
             battery: None,
+            charging: None,
             wireless: None,
         })
     }
