@@ -8,7 +8,7 @@ mod shared_cases;
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
-use pd200x_core::changes::tone_changes;
+use pd200x_core::changes::tone_changes_on;
 use pd200x_core::model::{Dynamics, Lighting, MicModel, RgbColor, Tone};
 use pd200x_core::protocol::reg;
 use pd200x_core::recording::{self as wav, Process};
@@ -137,7 +137,7 @@ fn reads_the_device_state_on_connect() {
 }
 
 #[test]
-fn a_pd200w_reads_and_saves_lighting_without_tone() {
+fn a_pd200w_reads_and_saves_tone_reverb_and_lighting() {
     let tmp = tempfile::tempdir().unwrap();
     let sim = Simulator::pd200w_with_defaults();
     let s2 = sim.clone();
@@ -152,13 +152,27 @@ fn a_pd200w_reads_and_saves_lighting_without_tone() {
     let snap = hub.snapshot();
     let device = snap.device.unwrap();
     assert_eq!(device.model, "PD200W");
-    assert!(device.features.gain && device.features.lighting && !device.features.eq && !device.features.dynamics);
-    assert!(snap.tone.is_none());
+    assert!(
+        device.features.gain
+            && device.features.lighting
+            && device.features.eq
+            && device.features.reverb
+            && !device.features.dynamics
+    );
+    assert!(snap.tone.is_some());
     let light = snap.lighting.unwrap();
     assert_eq!((light.color, light.effect), (RgbColor::Purple, pd200x_core::model::RgbEffect::Rainbow));
     hub.apply(Change::RgbColor(RgbColor::Cyan)).unwrap();
     assert_eq!(hub.snapshot().lighting.unwrap().color, RgbColor::Cyan);
     assert_eq!(store::load(tmp.path()).unwrap().lighting.unwrap().color, RgbColor::Cyan);
+    hub.apply_eq("deep").unwrap();
+    assert_eq!(hub.snapshot().tone.unwrap().source.as_deref(), Some("deep"));
+    hub.apply(Change::Reverb(pd200x_core::model::Reverb { enabled: true, level: 7 })).unwrap();
+    assert_eq!(hub.snapshot().tone.unwrap().reverb, pd200x_core::model::Reverb { enabled: true, level: 7 });
+    assert_eq!(
+        store::load(tmp.path()).unwrap().tone.unwrap().reverb,
+        pd200x_core::model::Reverb { enabled: true, level: 7 }
+    );
 }
 
 #[test]

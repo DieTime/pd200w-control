@@ -60,6 +60,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .commands(pd200x_commands!())
         // Shared with the frontend and its mock backend, so neither repeats them.
         .constant("PRESETS", hub::presets_info())
+        .constant("PD200W_PRESETS", hub::pd200w_presets_info())
         .constant("DEFAULT_TONE", Tone::default())
         .constant("DEFAULT_LIGHTING", Lighting::default())
         .constant("TARGET_PEAK_DB", pd200x_core::calibrate::TARGET_PEAK_DB)

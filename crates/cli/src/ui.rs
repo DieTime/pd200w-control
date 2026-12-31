@@ -67,7 +67,12 @@ pub fn status(device: Option<&Connected>, source: Option<&Source>, settings: &Se
     let mut out = Vec::new();
     match device {
         Some(Connected { model, features: f, live: s }) => {
-            out.push(format!("{model}  connected"));
+            let link = match s.wireless {
+                Some(true) => " (2.4 GHz)",
+                Some(false) => " (USB)",
+                None => "",
+            };
+            out.push(format!("{model}{link}  connected"));
             if let Some(bat) = s.battery {
                 out.push(format!("  Battery       {bat} %"));
             }
@@ -93,6 +98,11 @@ pub fn status(device: Option<&Connected>, source: Option<&Source>, settings: &Se
     });
     out.push(match &settings.tone {
         _ if features.is_some_and(|f| !f.eq) => format!("  Tone          {UNKNOWN}"),
+        Some(t) if features.is_some_and(|f| f.reverb && !f.dynamics) => format!(
+            "  Tone          {}, reverb {}",
+            t.source.as_deref().unwrap_or("custom EQ"),
+            if t.reverb.enabled { format!("{} / 10", t.reverb.level) } else { "off".into() },
+        ),
         Some(t) => format!(
             "  Tone          {}, compressor {}, limiter {}",
             t.source.as_deref().unwrap_or("custom EQ"),
@@ -169,6 +179,7 @@ mod tests {
             noise_cancellation: false,
             nc_strength: 34,
             battery: None,
+            wireless: None,
         };
         let settings = Settings {
             tone: Some(Tone::default()),
@@ -201,6 +212,7 @@ mod tests {
             noise_cancellation: false,
             nc_strength: 0,
             battery: None,
+            wireless: None,
         };
         let pd300x = Connected { model: "PD300X", features: Features::of(MicModel::Pd300x), live: &live };
         let settings = Settings { tone: Some(Tone::default()), ..Settings::default() };

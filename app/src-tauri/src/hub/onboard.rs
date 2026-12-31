@@ -24,11 +24,25 @@ impl Hub {
         }
         // Saved is the whole tone or light: the rest has to be what the CLI may just have set.
         self.follow_settings();
-        self.with_device(|d| d.apply(&change))?;
+        let model = self.with_device(|d| {
+            d.apply(&change)?;
+            Ok(d.model())
+        })?;
+        // On PD200W, editing a band while a user profile is active updates that profile in place.
+        let active_profile_id =
+            if model == pd200x_core::model::MicModel::Pd200w && matches!(change, Change::EqBand { .. }) {
+                let source = self.onboard.lock().unwrap().tone.as_ref().and_then(|t| t.source.clone());
+                source.filter(|id| self.settings().profiles.iter().any(|p| p.id == *id))
+            } else {
+                None
+            };
         let onboard = {
             let mut o = self.onboard.lock().unwrap();
             if let Some(tone) = o.tone.as_mut() {
                 remember_tone(tone, &change);
+                if let Some(id) = &active_profile_id {
+                    tone.source = Some(id.clone());
+                }
             }
             if let Some(lighting) = o.lighting.as_mut() {
                 remember_lighting(lighting, &change);
@@ -37,6 +51,11 @@ impl Hub {
         };
         self.change_settings(|s| {
             save_change(s, &onboard, &change);
+            if let (Some(id), Some(tone)) = (&active_profile_id, &onboard.tone) {
+                if let Some(p) = s.profiles.iter_mut().find(|p| p.id == *id) {
+                    p.eq = tone.eq.clone();
+                }
+            }
             Ok(())
         })
     }
@@ -89,7 +108,7 @@ pub(super) fn saved_changes(s: &Settings) -> Vec<Change> {
 }
 
 fn is_tone(change: &Change) -> bool {
-    matches!(change, Change::EqBand { .. } | Change::Compressor(_) | Change::Limiter(_))
+    matches!(change, Change::EqBand { .. } | Change::Compressor(_) | Change::Limiter(_) | Change::Reverb(_))
 }
 
 fn is_lighting(change: &Change) -> bool {
@@ -134,6 +153,7 @@ fn remember_tone(tone: &mut Tone, change: &Change) {
         }
         Change::Compressor(d) => tone.compressor = d,
         Change::Limiter(d) => tone.limiter = d,
+        Change::Reverb(r) => tone.reverb = r.clamped(),
         _ => {}
     }
 }

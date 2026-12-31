@@ -123,7 +123,7 @@ export function LightPage() {
               aria-label={m.light_brightness()}
               min={0}
               max={100}
-              step={1}
+              step={f.lightingEffects ? 5 : 1}
               disabled={!connected || !light.enabled}
               value={brightness.value}
               onValueChange={brightness.change}

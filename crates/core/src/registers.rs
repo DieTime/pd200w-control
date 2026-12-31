@@ -21,6 +21,7 @@ pub enum Setting {
     Eq,
     Compressor,
     Limiter,
+    Reverb,
     Lighting,
     LightingEffect,
     LightingLinkage,
@@ -29,16 +30,30 @@ pub enum Setting {
 
 /// Registers of the PD200W (USB 352f:0411 and 2.4 GHz wireless RX 352f:040e).
 pub mod pd200w {
+    /// USB Product ID reported by the firmware: 0x0411 on USB, 0x040E on 2.4 GHz RX.
+    pub const PRODUCT_ID: u16 = 0x0017;
     /// Battery charge percentage (0–100).
     pub const BATTERY: u16 = 0x0042;
     /// Live level, pushed ~10 times a second as 0–60 dB above −60 dBFS (low byte on USB, both bytes on RX).
     pub const LEVEL: u16 = 0x0044;
+    /// Active scene / custom EQ slot (0x0000 Original, 0x0001+ Custom, bit 0x8000 commits slot).
+    pub const SCENE: u16 = 0x2022;
+    /// Custom slot id used when writing EQ bands.
+    pub const CUSTOM_SCENE: u16 = 0x0001;
+    /// High bit set on [`SCENE`] to activate/commit a scene or custom EQ slot.
+    pub const SCENE_COMMIT: u16 = 0x8000;
+    /// Seven EQ bands, five registers each: 0x2023..=0x2045 (5 parametric + HPF + LPF).
+    pub const EQ_BASE: u16 = 0x2023;
     /// 0 = live, 1 = muted.
     pub const MUTE: u16 = 0x207D;
     /// 0–20 hardware gain steps.
     pub const GAIN: u16 = 0x207E;
     /// 0–20 headphone volume steps.
     pub const HEADPHONE_VOLUME: u16 = 0x207F;
+    /// 0 = off, 1 = on.
+    pub const REVERB_ENABLE: u16 = 0x2082;
+    /// 0–9 firmware reverb depth (1–10 in the UI).
+    pub const REVERB_LEVEL: u16 = 0x2083;
     /// 0 = off, 1 = on.
     pub const NC_ENABLE: u16 = 0x2084;
     /// 0 = slight, 1 = moderate, 2 = aggressive.
@@ -82,7 +97,7 @@ pub fn register(model: MicModel, setting: Setting) -> Option<u16> {
             Setting::Lighting => Some(reg::RGB_ENABLE),
             Setting::LightingLinkage => Some(reg::LIGHTING_LINKAGE),
             Setting::Level => Some(reg::LEVEL),
-            Setting::MonitorMode | Setting::LightingEffect => None,
+            Setting::MonitorMode | Setting::LightingEffect | Setting::Reverb => None,
         },
         MicModel::Pd200w => match setting {
             Setting::Mute => Some(pd200w::MUTE),
@@ -90,11 +105,13 @@ pub fn register(model: MicModel, setting: Setting) -> Option<u16> {
             Setting::Monitor | Setting::MonitorMode => Some(pd200w::MONITOR),
             Setting::Headphone => Some(pd200w::HEADPHONE_VOLUME),
             Setting::NoiseCancellation => Some(pd200w::NC_ENABLE),
+            Setting::Eq => Some(pd200w::EQ_BASE),
+            Setting::Reverb => Some(pd200w::REVERB_ENABLE),
             Setting::Lighting => Some(pd200w::RGB_ENABLE),
             Setting::LightingEffect => Some(pd200w::RGB_EFFECT),
             Setting::Level => Some(pd200w::LEVEL),
-            // EQ and dynamics registers exist on 0x2023..0x2079 but require an unmapped scene/DSP enable.
-            _ => None,
+            // Official MAONO Link for PD200W has no compressor, limiter or RGB mute linkage.
+            Setting::Compressor | Setting::Limiter | Setting::LightingLinkage => None,
         },
         MicModel::Pd300x => match setting {
             Setting::Mute => Some(pd300x::MUTE),
@@ -149,6 +166,8 @@ pub struct Features {
     pub eq: bool,
     /// Compressor and limiter.
     pub dynamics: bool,
+    /// Onboard reverb (PD200W).
+    pub reverb: bool,
     pub lighting: bool,
     /// Multiple RGB effects such as breathing (PD200W).
     pub lighting_effects: bool,
@@ -168,6 +187,7 @@ impl Features {
             discrete_nc: model == MicModel::Pd200w,
             eq: has(Setting::Eq),
             dynamics: has(Setting::Compressor) && has(Setting::Limiter),
+            reverb: has(Setting::Reverb),
             lighting: has(Setting::Lighting),
             lighting_effects: has(Setting::LightingEffect),
             lighting_linkage: has(Setting::LightingLinkage),
@@ -191,18 +211,21 @@ mod tests {
     }
 
     #[test]
-    fn the_pd200w_has_live_and_lighting_but_no_eq_yet() {
+    fn the_pd200w_has_live_eq_reverb_and_lighting_but_no_dynamics() {
         let m = MicModel::Pd200w;
         assert_eq!(register(m, Setting::Mute), Some(pd200w::MUTE));
         assert_eq!(register(m, Setting::Gain), Some(pd200w::GAIN));
         assert_eq!(register(m, Setting::Headphone), Some(pd200w::HEADPHONE_VOLUME));
         assert_eq!(register(m, Setting::Monitor), Some(pd200w::MONITOR));
         assert_eq!(register(m, Setting::NoiseCancellation), Some(pd200w::NC_ENABLE));
+        assert_eq!(register(m, Setting::Eq), Some(pd200w::EQ_BASE));
+        assert_eq!(register(m, Setting::Reverb), Some(pd200w::REVERB_ENABLE));
         assert_eq!(register(m, Setting::Lighting), Some(pd200w::RGB_ENABLE));
         assert_eq!(level_report(m), LevelReport::PushedPd200w { register: pd200w::LEVEL });
         let f = Features::of(m);
         assert!(f.mute && f.gain && f.monitor && f.headphone && f.noise_cancellation && f.lighting);
-        assert!(!f.eq && !f.dynamics && !f.lighting_linkage);
+        assert!(f.eq && f.reverb);
+        assert!(!f.dynamics && !f.lighting_linkage);
     }
 
     #[test]

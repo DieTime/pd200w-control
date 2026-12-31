@@ -257,12 +257,12 @@ function SliderRow({
   );
 }
 
-const MONITOR_MODES: { id: MonitorMode; label: () => string }[] = [
-  { id: "off", label: m.basics_monitor_mode_off },
-  { id: "mic", label: m.basics_monitor_mode_mic },
-  { id: "computer", label: m.basics_monitor_mode_computer },
-  { id: "both", label: m.basics_monitor_mode_both },
-];
+function monitorModeOf(mic: boolean, computer: boolean): MonitorMode {
+  if (mic && computer) return "both";
+  if (mic) return "mic";
+  if (computer) return "computer";
+  return "off";
+}
 
 const NC_LEVELS: { value: number; label: () => string }[] = [
   { value: 0, label: m.basics_nc_slight },
@@ -278,6 +278,7 @@ export function BasicsPage() {
   const gain = live?.gain ?? 0;
   const f = featuresOf(data);
   const model = modelOf(data);
+  const scale20 = f.discreteNc;
   return (
     // The page scrolls as a whole, so the level column ends where the cards end.
     <div className="h-full overflow-auto">
@@ -298,13 +299,18 @@ export function BasicsPage() {
                 id="gain"
                 label={m.basics_gain()}
                 hint={m.basics_gain_hint()}
-                value={gain}
-                max={100}
+                value={scale20 ? Math.round(gain / 5) : gain}
+                max={scale20 ? 20 : 100}
                 disabled={!connected || !f.gain}
-                onSend={(v) => apply.mutateAsync({ kind: "gain", value: v })}
+                onSend={(v) => apply.mutateAsync({ kind: "gain", value: scale20 ? v * 5 : v })}
               />
               {connected && !f.gain && <UnsupportedNote model={model} />}
-              <div className="grid grid-cols-3 text-center text-[11px] text-muted-foreground">
+              <div
+                className={cn(
+                  "grid text-center text-[11px] text-muted-foreground",
+                  scale20 ? "grid-cols-[7fr_11fr_3fr]" : "grid-cols-3",
+                )}
+              >
                 <span>0–10 cm</span>
                 <span>11–30 cm</span>
                 <span>31–50 cm</span>
@@ -328,30 +334,53 @@ export function BasicsPage() {
             <Card>
               <CardTitle>{m.basics_headphones()}</CardTitle>
               {f.monitorModes ? (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-medium">{m.basics_monitor()}</span>
-                    <span className="text-xs text-muted-foreground">{m.basics_monitor_hint()}</span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {MONITOR_MODES.map((mode) => {
-                      const active = (live?.monitorMode ?? "both") === mode.id;
-                      return (
-                        <Button
-                          key={mode.id}
-                          type="button"
-                          size="sm"
-                          variant={active ? "default" : "outline"}
-                          aria-pressed={active}
-                          disabled={!connected}
-                          onClick={() => apply.mutate({ kind: "monitorMode", value: mode.id })}
+                (() => {
+                  const mode = live?.monitorMode ?? "both";
+                  const hasMic = mode === "mic" || mode === "both";
+                  const hasComputer = mode === "computer" || mode === "both";
+                  const setMonitor = (mic: boolean, pc: boolean) =>
+                    apply.mutate({ kind: "monitorMode", value: monitorModeOf(mic, pc) });
+                  return (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-medium">{m.basics_monitor()}</span>
+                        <span className="text-xs text-muted-foreground">{m.basics_monitor_hint()}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-5 pt-0.5">
+                        <label
+                          className={cn(
+                            "flex items-center gap-2 text-sm",
+                            connected ? "cursor-pointer" : "cursor-not-allowed opacity-50",
+                          )}
                         >
-                          {mode.label()}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-accent"
+                            checked={hasMic}
+                            disabled={!connected}
+                            onChange={(e) => setMonitor(e.target.checked, hasComputer)}
+                          />
+                          <span>{m.basics_monitor_mode_mic()}</span>
+                        </label>
+                        <label
+                          className={cn(
+                            "flex items-center gap-2 text-sm",
+                            connected ? "cursor-pointer" : "cursor-not-allowed opacity-50",
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-accent"
+                            checked={hasComputer}
+                            disabled={!connected}
+                            onChange={(e) => setMonitor(hasMic, e.target.checked)}
+                          />
+                          <span>{m.basics_monitor_mode_computer()}</span>
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })()
               ) : (
                 <div className="flex items-center gap-2.5">
                   <Switch
@@ -370,10 +399,10 @@ export function BasicsPage() {
               <SliderRow
                 id="headphone"
                 label={m.basics_headphone_volume()}
-                value={live?.headphone ?? 0}
-                max={100}
+                value={scale20 ? Math.round((live?.headphone ?? 0) / 5) : (live?.headphone ?? 0)}
+                max={scale20 ? 20 : 100}
                 disabled={!connected || !f.headphone}
-                onSend={(v) => apply.mutateAsync({ kind: "headphone", value: v })}
+                onSend={(v) => apply.mutateAsync({ kind: "headphone", value: scale20 ? v * 5 : v })}
               />
             </Card>
 

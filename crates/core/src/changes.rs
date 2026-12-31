@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 use crate::model::{
-    Dynamics, EqBand, Lighting, MicModel, MonitorMode, RgbColor, RgbEffect, Tone, COMPRESSOR_MIN_DB, EQ_BANDS,
+    Dynamics, EqBand, Lighting, MicModel, MonitorMode, Reverb, RgbColor, RgbEffect, Tone, COMPRESSOR_MIN_DB, EQ_BANDS,
     HPF_INDEX, LIMITER_MIN_DB, LPF_INDEX,
 };
 use crate::protocol::{self, reg, Packet};
@@ -26,6 +26,7 @@ pub enum Change {
     EqBand { index: u8, band: EqBand },
     Compressor(Dynamics),
     Limiter(Dynamics),
+    Reverb(Reverb),
     RgbEnabled(bool),
     RgbBrightness(u8),
     RgbColor(RgbColor),
@@ -54,6 +55,7 @@ pub fn validate(change: &Change) -> Result<()> {
         Change::Gain(v) | Change::Headphone(v) | Change::RgbBrightness(v) if *v > 100 => bad("0–100"),
         Change::NcStrength(v) if *v > 40 => bad("noise cancellation strength 0–40"),
         Change::EqBand { index, .. } if usize::from(*index) >= EQ_BANDS => bad("EQ band 0–6"),
+        Change::Reverb(r) if !(1..=10).contains(&r.level) => bad("reverb level 1–10"),
         _ => Ok(()),
     }
 }
@@ -70,6 +72,7 @@ pub fn setting(change: &Change) -> Setting {
         Change::EqBand { .. } => Setting::Eq,
         Change::Compressor(_) => Setting::Compressor,
         Change::Limiter(_) => Setting::Limiter,
+        Change::Reverb(_) => Setting::Reverb,
         Change::RgbEnabled(_) | Change::RgbBrightness(_) | Change::RgbColor(_) => Setting::Lighting,
         Change::RgbEffect(_) => Setting::LightingEffect,
         Change::Linkage(_) => Setting::LightingLinkage,
@@ -96,7 +99,7 @@ pub fn validate_on(change: &Change, model: MicModel) -> Result<()> {
 /// single-register settings at the model's register. Call [`validate_on`] first.
 pub fn steps_on(change: &Change, model: MicModel) -> Vec<Step> {
     if model == MicModel::Pd200w {
-        return steps_pd200w(change);
+        return steps_pd200w(change, true);
     }
     let at = |s: Setting, value: u16| match registers::register(model, s) {
         Some(r) => vec![set(r, value)],
@@ -111,7 +114,26 @@ pub fn steps_on(change: &Change, model: MicModel) -> Vec<Step> {
     }
 }
 
-fn steps_pd200w(change: &Change) -> Vec<Step> {
+/// The packets for a batch of changes on `model`. On the PD200W, the custom scene
+/// activation (`0x2022 = 0x0001`, `0x8001`) is sent once before a run of EQ bands
+/// instead of repeating before every band, matching MAONO Link and cutting latency in half.
+pub fn steps_all_on(changes: &[Change], model: MicModel) -> Vec<Step> {
+    if model != MicModel::Pd200w {
+        return changes.iter().flat_map(|c| steps_on(c, model)).collect();
+    }
+    let mut out = Vec::new();
+    let mut scene_activated = false;
+    for c in changes {
+        let activate = matches!(c, Change::EqBand { .. }) && !scene_activated;
+        if activate {
+            scene_activated = true;
+        }
+        out.extend(steps_pd200w(c, activate));
+    }
+    out
+}
+
+fn steps_pd200w(change: &Change, activate_scene: bool) -> Vec<Step> {
     match *change {
         Change::Mute(on) => vec![set(pd200w::MUTE, flag(on))],
         Change::Gain(v) => vec![set(pd200w::GAIN, protocol::encode_scale20(v))],
@@ -121,12 +143,25 @@ fn steps_pd200w(change: &Change) -> Vec<Step> {
         Change::Headphone(v) => vec![set(pd200w::HEADPHONE_VOLUME, protocol::encode_scale20(v))],
         Change::NoiseCancellation(on) => vec![set(pd200w::NC_ENABLE, flag(on))],
         Change::NcStrength(v) => vec![set(pd200w::NC_LEVEL, protocol::encode_pd200w_nc_level(v))],
+        Change::EqBand { index, band } => {
+            let mut steps = Vec::with_capacity(if activate_scene { 3 } else { 1 });
+            if activate_scene {
+                steps.push(set(pd200w::SCENE, pd200w::CUSTOM_SCENE));
+                steps.push(set(pd200w::SCENE, pd200w::CUSTOM_SCENE | pd200w::SCENE_COMMIT));
+            }
+            steps.push(Step::Send(pd200w_eq_packet(usize::from(index), band)));
+            steps
+        }
+        Change::Reverb(r) => {
+            let r = r.clamped();
+            vec![set(pd200w::REVERB_ENABLE, flag(r.enabled)), set(pd200w::REVERB_LEVEL, u16::from(r.level - 1))]
+        }
         Change::RgbEnabled(on) => vec![set(pd200w::RGB_ENABLE, flag(on))],
         Change::RgbBrightness(v) => vec![set(pd200w::RGB_BRIGHTNESS, protocol::encode_scale20(v))],
         Change::RgbColor(RgbColor::Rainbow) => vec![set(pd200w::RGB_EFFECT, RgbEffect::Rainbow.code())],
         Change::RgbColor(c) => vec![set(pd200w::RGB_COLOR, c.code())],
         Change::RgbEffect(effect) => vec![set(pd200w::RGB_EFFECT, effect.code())],
-        Change::Linkage(_) | Change::EqBand { .. } | Change::Compressor(_) | Change::Limiter(_) => Vec::new(),
+        Change::Linkage(_) | Change::Compressor(_) | Change::Limiter(_) => Vec::new(),
     }
 }
 
@@ -154,7 +189,7 @@ pub fn steps(change: &Change) -> Vec<Step> {
         Change::RgbBrightness(v) => vec![set(reg::RGB_BRIGHTNESS, u16::from(v.min(100)))],
         Change::RgbColor(c) => vec![set(reg::RGB_COLOR, c.code())],
         Change::Linkage(on) => vec![set(reg::LIGHTING_LINKAGE, flag(on))],
-        Change::MonitorMode(_) | Change::RgbEffect(_) => Vec::new(),
+        Change::MonitorMode(_) | Change::RgbEffect(_) | Change::Reverb(_) => Vec::new(),
     }
 }
 
@@ -180,13 +215,36 @@ fn eq_packet(index: usize, band: EqBand) -> Packet {
     ])
 }
 
+fn pd200w_eq_packet(index: usize, band: EqBand) -> Packet {
+    let band = band.clamped();
+    let base = pd200w::EQ_BASE + (index as u16) * 5;
+    let (gain, q) = if index == HPF_INDEX || index == LPF_INDEX {
+        (2000, 100)
+    } else {
+        (protocol::encode_db(band.gain_db), protocol::encode_q(band.q))
+    };
+    protocol::command5([
+        (base, flag(band.enabled)),
+        (base + 1, band.filter.code_on(MicModel::Pd200w)),
+        (base + 2, band.frequency),
+        (base + 3, gain),
+        (base + 4, q),
+    ])
+}
+
 /// All changes that bring the tone onto the device.
 pub fn tone_changes(tone: &Tone) -> Vec<Change> {
     let mut out: Vec<Change> =
         tone.eq.iter().take(EQ_BANDS).enumerate().map(|(i, &band)| Change::EqBand { index: i as u8, band }).collect();
     out.push(Change::Compressor(tone.compressor));
     out.push(Change::Limiter(tone.limiter));
+    out.push(Change::Reverb(tone.reverb));
     out
+}
+
+/// Tone changes filtered to what `model` understands.
+pub fn tone_changes_on(tone: &Tone, model: MicModel) -> Vec<Change> {
+    tone_changes(tone).into_iter().filter(|c| supported_on(c, model)).collect()
 }
 
 /// All changes that bring the lighting onto the device.
@@ -339,7 +397,9 @@ mod tests {
 
     #[test]
     fn tone_and_lighting_expand_to_all_registers() {
-        assert_eq!(tone_changes(&Tone::default()).len(), 9);
+        assert_eq!(tone_changes(&Tone::default()).len(), 10);
+        assert_eq!(tone_changes_on(&Tone::default(), MicModel::Pd200x).len(), 9);
+        assert_eq!(tone_changes_on(&Tone::default(), MicModel::Pd200w).len(), 8);
         assert_eq!(lighting_changes(&Lighting::default()).len(), 4);
     }
 

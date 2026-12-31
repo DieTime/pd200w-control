@@ -14,6 +14,7 @@ export const ALL_FEATURES: Features = {
   discreteNc: false,
   eq: true,
   dynamics: true,
+  reverb: false,
   lighting: true,
   lightingEffects: false,
   lightingLinkage: true,
@@ -58,6 +59,8 @@ export function featureOf(change: Change): keyof Features {
     case "compressor":
     case "limiter":
       return "dynamics";
+    case "reverb":
+      return "reverb";
     case "rgbEffect":
       return "lightingEffects";
     case "linkage":

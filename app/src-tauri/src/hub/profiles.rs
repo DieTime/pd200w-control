@@ -1,6 +1,6 @@
 //! EQ presets and the user's own profiles.
 
-use pd200x_core::changes::tone_changes;
+use pd200x_core::changes::tone_changes_on;
 use pd200x_core::model::{Profile, Tone};
 use pd200x_core::{maono_preset, presets, Error};
 
@@ -19,8 +19,10 @@ impl Hub {
                 .map(|p| p.eq.clone())
                 .ok_or_else(|| CmdError::from(Error::InvalidValue(format!("profile {id}"))))?,
         };
-        let tone = Tone { source: Some(id.to_string()), eq, ..self.current_tone() };
-        self.with_device(|d| d.apply_all(&tone_changes(&tone)))?;
+        let current = self.current_tone();
+        let reverb = presets::pd200w_reverb(id).unwrap_or(current.reverb);
+        let tone = Tone { source: Some(id.to_string()), eq, reverb, ..current };
+        self.with_device(|d| d.apply_all(&tone_changes_on(&tone, d.model())))?;
         if let Some(t) = self.onboard.lock().unwrap().tone.as_mut() {
             *t = tone.clone();
         }

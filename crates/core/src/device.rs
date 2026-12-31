@@ -59,6 +59,7 @@ struct Shared {
 pub struct Device {
     shared: Arc<Shared>,
     model: MicModel,
+    wireless_rx: bool,
     threads: Vec<JoinHandle<()>>,
 }
 
@@ -89,17 +90,24 @@ impl Device {
                 thread::Builder::new().name("pd200x-level".into()).spawn(move || poll_level(&poller, register)).ok(),
             );
         }
-        Device { shared, model, threads }
+        Device { shared, model, wireless_rx: false, threads }
     }
 
     /// Opens the microphone on this system.
     pub fn open_system() -> Result<Device> {
-        let (hidraw, model) = crate::transport::Hidraw::open_system()?;
-        Ok(Device::with_model(Box::new(hidraw), model))
+        let (hidraw, model, pid) = crate::transport::Hidraw::open_system_with_pid()?;
+        let mut dev = Device::with_model(Box::new(hidraw), model);
+        dev.wireless_rx = pid == 0x040E;
+        Ok(dev)
     }
 
     pub fn model(&self) -> MicModel {
         self.model
+    }
+
+    /// `true` when this handle is connected through the PD200W 2.4 GHz wireless receiver (`0x040E`).
+    pub fn is_wireless_rx(&self) -> bool {
+        self.wireless_rx
     }
 
     /// `false` once the device was unplugged; the handle is useless then.
@@ -160,7 +168,18 @@ impl Device {
     }
 
     pub fn apply_all(&self, changes: &[Change]) -> Result<()> {
-        changes.iter().try_for_each(|c| self.apply(c))
+        for c in changes {
+            changes::validate_on(c, self.model)?;
+        }
+        self.ensure_alive()?;
+        let _io = self.shared.io.lock().unwrap();
+        for step in changes::steps_all_on(changes, self.model) {
+            match step {
+                Step::Send(p) => self.send_command(&p)?,
+                Step::Pause(d) => thread::sleep(d),
+            }
+        }
+        Ok(())
     }
 
     /// The value of `setting`'s register, `None` where the model's map does not know it.
@@ -187,6 +206,7 @@ impl Device {
         if self.model == MicModel::Pd200w {
             let monitor_mode = MonitorMode::from_code(self.query(pd200w::MONITOR)?);
             let battery = self.query(pd200w::BATTERY)?.min(100) as u8;
+            let wireless = self.query(pd200w::PRODUCT_ID)? == 0x040E;
             return Ok(LiveState {
                 mute: self.read_mute()?,
                 gain: protocol::decode_scale20(self.query(pd200w::GAIN)?),
@@ -196,6 +216,7 @@ impl Device {
                 noise_cancellation: self.query(pd200w::NC_ENABLE)? != 0,
                 nc_strength: protocol::decode_pd200w_nc_level(self.query(pd200w::NC_LEVEL)?),
                 battery: Some(battery),
+                wireless: Some(wireless),
             });
         }
         let nc = self.read(Setting::NoiseCancellation)?;
@@ -212,13 +233,34 @@ impl Device {
             noise_cancellation: nc.is_some_and(|v| v != 0),
             nc_strength,
             battery: None,
+            wireless: None,
         })
     }
 
-    /// EQ, compressor and limiter as the device has them. Which preset they
+    /// EQ, dynamics and reverb as the device has them. Which preset they
     /// came from is not stored on the device (`source` stays `None`).
     pub fn read_tone(&self) -> Result<Tone> {
-        for s in [Setting::Eq, Setting::Compressor, Setting::Limiter] {
+        self.ensure_supported(Setting::Eq)?;
+        if self.model == MicModel::Pd200w {
+            let eq = (0..EQ_BANDS)
+                .map(|i| {
+                    let base = pd200w::EQ_BASE + (i as u16) * 5;
+                    Ok(EqBand {
+                        enabled: self.query(base)? != 0,
+                        filter: FilterType::from_code_on(MicModel::Pd200w, self.query(base + 1)?),
+                        frequency: self.query(base + 2)?,
+                        gain_db: protocol::decode_db(self.query(base + 3)?),
+                        q: f32::from(self.query(base + 4)?) / 100.0,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let reverb = crate::model::Reverb {
+                enabled: self.query(pd200w::REVERB_ENABLE)? != 0,
+                level: (self.query(pd200w::REVERB_LEVEL)?.min(9) as u8) + 1,
+            };
+            return Ok(Tone { eq, reverb, ..Tone::default() });
+        }
+        for s in [Setting::Compressor, Setting::Limiter] {
             self.ensure_supported(s)?;
         }
         let eq = (0..EQ_BANDS)
@@ -244,6 +286,7 @@ impl Device {
             eq,
             compressor: dynamics(reg::COMPRESSOR_ENABLE, reg::COMPRESSOR_THRESHOLD)?,
             limiter: dynamics(reg::LIMITER_ENABLE, reg::LIMITER_THRESHOLD)?,
+            reverb: crate::model::Reverb::default(),
         })
     }
 
@@ -491,7 +534,27 @@ mod tests {
         let light = dev.read_lighting(false).unwrap();
         assert_eq!((light.color, light.effect), (RgbColor::Cyan, RgbEffect::Breathing));
         assert!(matches!(dev.apply(&Change::Linkage(false)), Err(Error::Unsupported(_))));
-        assert!(matches!(dev.read_tone(), Err(Error::Unsupported(_))));
+        assert!(matches!(
+            dev.apply(&Change::Compressor(Dynamics { enabled: true, threshold_db: -20.0 })),
+            Err(Error::Unsupported(_))
+        ));
+        assert!(matches!(
+            dev.apply(&Change::Limiter(Dynamics { enabled: true, threshold_db: -3.0 })),
+            Err(Error::Unsupported(_))
+        ));
+
+        dev.apply(&Change::MonitorMode(MonitorMode::Off)).unwrap();
+        assert_eq!(sim.get(pd200w::MONITOR), 3);
+        assert_eq!(dev.read_live().unwrap().monitor_mode, Some(MonitorMode::Off));
+
+        let band = EqBand { enabled: true, filter: FilterType::HighShelf, frequency: 8000, gain_db: -3.0, q: 0.7 };
+        dev.apply(&Change::EqBand { index: 4, band }).unwrap();
+        assert_eq!(sim.get(pd200w::SCENE), pd200w::CUSTOM_SCENE | pd200w::SCENE_COMMIT);
+        dev.apply(&Change::Reverb(crate::model::Reverb { enabled: true, level: 6 })).unwrap();
+        assert_eq!((sim.get(pd200w::REVERB_ENABLE), sim.get(pd200w::REVERB_LEVEL)), (1, 5));
+        let tone = dev.read_tone().unwrap();
+        assert_eq!(tone.eq[4], band);
+        assert_eq!(tone.reverb, crate::model::Reverb { enabled: true, level: 6 });
 
         sim.speak(-12.0);
         thread::sleep(Duration::from_millis(200));

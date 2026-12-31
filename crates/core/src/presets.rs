@@ -1,13 +1,13 @@
 //! The eight EQ presets of the MAONO Link app, from USB captures by pd200x
 //! (advnpzn, `src/presets.rs`, MIT). Bands 1–5, then HPF and LPF.
 
-use crate::model::{EqBand, FilterType, Settings, EQ_BANDS};
+use crate::model::{EqBand, FilterType, Reverb, Settings, EQ_BANDS};
 
 const fn band(enabled: bool, filter: FilterType, frequency: u16, gain_db: f32, q: f32) -> EqBand {
     EqBand { enabled, filter, frequency, gain_db, q }
 }
 
-use FilterType::{HighPass as Hp, LowPass as Lp, LowShelf as Ls, Peaking as Pk};
+use FilterType::{HighPass as Hp, HighShelf as Hs, LowPass as Lp, LowShelf as Ls, Peaking as Pk};
 
 pub type PresetEq = [EqBand; EQ_BANDS];
 
@@ -103,8 +103,101 @@ pub const ALL: [(&str, &PresetEq); 8] = [
     ("deep", &DEEP),
 ];
 
+/// Native PD200W scene presets, captured from MAONO Link (`scenes - all.pcapng`).
+pub const PD200W_ORIGINAL: PresetEq = [
+    band(true, Pk, 125, 0.0, 1.0),
+    band(true, Pk, 250, 0.0, 1.0),
+    band(true, Pk, 500, 0.0, 1.0),
+    band(true, Pk, 1000, 0.0, 1.0),
+    band(true, Pk, 2000, 0.0, 1.0),
+    band(true, Hp, 20, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_PODCAST_1: PresetEq = [
+    band(true, Pk, 100, 2.5, 0.7),
+    band(true, Pk, 300, -4.1, 2.0),
+    band(true, Pk, 1100, 0.0, 0.7),
+    band(true, Pk, 4880, -3.0, 5.0),
+    band(true, Hs, 10000, 0.0, 0.7),
+    band(true, Hp, 20, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_PODCAST_2: PresetEq = [
+    band(true, Pk, 110, 3.5, 0.7),
+    band(true, Pk, 210, -2.5, 1.5),
+    band(true, Pk, 546, -3.0, 1.5),
+    band(true, Pk, 5170, -3.0, 5.0),
+    band(true, Hs, 8000, -3.0, 0.7),
+    band(true, Hp, 20, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_GAME_1: PresetEq = [
+    band(true, Ls, 60, -4.5, 0.5),
+    band(true, Pk, 117, -3.0, 1.5),
+    band(true, Pk, 900, 3.0, 0.5),
+    band(true, Pk, 5370, 0.0, 1.0),
+    band(true, Hs, 10000, -7.1, 0.7),
+    band(true, Hp, 20, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_GAME_2: PresetEq = [
+    band(true, Ls, 70, -12.0, 0.7),
+    band(true, Pk, 500, 0.0, 1.0),
+    band(true, Pk, 1200, 2.0, 0.7),
+    band(true, Pk, 5009, 0.0, 3.0),
+    band(true, Pk, 9880, -5.0, 5.0),
+    band(true, Hp, 20, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_SING_POP: PresetEq = [
+    band(true, Pk, 199, -3.1, 1.0),
+    band(true, Pk, 500, 0.0, 1.0),
+    band(true, Pk, 1000, 0.0, 1.0),
+    band(true, Pk, 7010, -3.0, 8.0),
+    band(true, Hs, 11000, 1.5, 0.7),
+    band(true, Hp, 63, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_SING_FOLK: PresetEq = [
+    band(true, Pk, 171, -2.0, 1.0),
+    band(true, Pk, 3150, -2.0, 5.0),
+    band(true, Pk, 500, 3.0, 0.5),
+    band(true, Pk, 5700, -4.4, 5.0),
+    band(true, Hs, 8810, -3.0, 0.5),
+    band(true, Hp, 40, 0.0, 1.0),
+    band(true, Lp, 20000, 0.0, 1.0),
+];
+
+pub const PD200W_ALL: [(&str, &PresetEq); 7] = [
+    ("pd200w_original", &PD200W_ORIGINAL),
+    ("pd200w_podcast_1", &PD200W_PODCAST_1),
+    ("pd200w_podcast_2", &PD200W_PODCAST_2),
+    ("pd200w_game_1", &PD200W_GAME_1),
+    ("pd200w_game_2", &PD200W_GAME_2),
+    ("pd200w_sing_pop", &PD200W_SING_POP),
+    ("pd200w_sing_folk", &PD200W_SING_FOLK),
+];
+
+/// Native reverb setting for a PD200W preset, `None` for non-PD200W presets.
+pub fn pd200w_reverb(id: &str) -> Option<Reverb> {
+    match id {
+        "pd200w_sing_pop" => Some(Reverb { enabled: true, level: 6 }),
+        "pd200w_sing_folk" => Some(Reverb { enabled: true, level: 2 }),
+        "pd200w_original" | "pd200w_podcast_1" | "pd200w_podcast_2" | "pd200w_game_1" | "pd200w_game_2" => {
+            Some(Reverb { enabled: false, level: 1 })
+        }
+        _ => None,
+    }
+}
+
 pub fn find(id: &str) -> Option<&'static PresetEq> {
-    ALL.iter().find(|(i, _)| *i == id).map(|(_, eq)| *eq)
+    ALL.iter().chain(PD200W_ALL.iter()).find(|(i, _)| *i == id).map(|(_, eq)| *eq)
 }
 
 /// Two EQs sound the same: disabled bands do not count, values match within rounding.
@@ -125,7 +218,7 @@ pub fn same_eq(a: &[EqBand], b: &[EqBand]) -> bool {
 pub fn detect(eq: &[EqBand], settings: &Settings) -> Option<String> {
     let saved = settings.tone.as_ref().and_then(|t| t.source.clone());
     let own = settings.profiles.iter().map(|p| (p.id.clone(), p.eq.clone()));
-    let builtin = ALL.iter().map(|(id, eq)| ((*id).to_string(), eq.to_vec()));
+    let builtin = ALL.iter().chain(PD200W_ALL.iter()).map(|(id, eq)| ((*id).to_string(), eq.to_vec()));
     let mut candidates: Vec<(String, Vec<EqBand>)> = own.chain(builtin).collect();
     candidates.sort_by_key(|(id, _)| Some(id) != saved.as_ref());
     candidates.into_iter().find(|(_, c)| same_eq(eq, c)).map(|(id, _)| id)
@@ -164,7 +257,7 @@ mod tests {
 
     #[test]
     fn every_preset_keeps_band_order() {
-        for (id, eq) in ALL {
+        for (id, eq) in ALL.iter().chain(PD200W_ALL.iter()) {
             assert_eq!(eq[HPF_INDEX].filter, FilterType::HighPass, "{id}");
             assert_eq!(eq[LPF_INDEX].filter, FilterType::LowPass, "{id}");
         }

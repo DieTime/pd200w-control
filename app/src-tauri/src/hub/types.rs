@@ -84,3 +84,7 @@ pub struct PresetInfo {
 pub fn presets_info() -> Vec<PresetInfo> {
     presets::ALL.iter().map(|(id, eq)| PresetInfo { id: (*id).to_string(), eq: eq.to_vec() }).collect()
 }
+
+pub fn pd200w_presets_info() -> Vec<PresetInfo> {
+    presets::PD200W_ALL.iter().map(|(id, eq)| PresetInfo { id: (*id).to_string(), eq: eq.to_vec() }).collect()
+}

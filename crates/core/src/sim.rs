@@ -123,6 +123,7 @@ impl Simulator {
     pub fn pd200w_with_defaults() -> Simulator {
         let sim = Simulator::pd200w();
         for (r, v) in [
+            (pd200w::PRODUCT_ID, 0x0411),
             (pd200w::BATTERY, 85),
             (pd200w::GAIN, 20),
             (pd200w::HEADPHONE_VOLUME, 20),

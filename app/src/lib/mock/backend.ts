@@ -57,6 +57,7 @@ export function initialState(): MockState {
         noiseCancellation: false,
         ncStrength: 21,
         battery: null,
+        wireless: null,
       },
       device: { model: "PD200X", features: { ...ALL_FEATURES } },
       problem: null,

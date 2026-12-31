@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { m } from "@/paraglide/messages";
 import { api, errorMessage } from "./api";
 import { type Change, commands, type Level, type Profile, type Scene, type Slot, type Snapshot } from "./bindings";
-import { withChange } from "./snapshot";
+import { withChange, withPreset } from "./snapshot";
 
 const SNAPSHOT = ["snapshot"] as const;
 
@@ -50,7 +50,7 @@ export function useApply() {
 }
 
 export function useApplyEq() {
-  return useSnapshotMutation((id: string) => api.applyEq(id));
+  return useSnapshotMutation((id: string) => api.applyEq(id), withPreset);
 }
 
 export function useSetBoost() {

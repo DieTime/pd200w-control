@@ -75,11 +75,13 @@ export const tauriEvents = {
 /* Constants */
 export const DEFAULT_LIGHTING = {"brightness":60,"color":"rainbow","effect":"fixed","enabled":true,"linkage":false} as const;
 
-export const DEFAULT_TONE = {"compressor":{"enabled":false,"thresholdDb":-20.0},"eq":[{"enabled":false,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"limiter":{"enabled":false,"thresholdDb":-3.0},"source":"flat"} as const;
+export const DEFAULT_TONE = {"compressor":{"enabled":false,"thresholdDb":-20.0},"eq":[{"enabled":false,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"limiter":{"enabled":false,"thresholdDb":-3.0},"reverb":{"enabled":false,"level":1},"source":"flat"} as const;
 
 export const MAX_BOOST_DB = 18.0 as const;
 
 export const MAX_RECORDING_SECONDS = 30 as const;
+
+export const PD200W_PRESETS = [{"eq":[{"enabled":true,"filter":"peaking","frequency":125,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":250,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":500,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":2000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"highPass","frequency":20,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_original"},{"eq":[{"enabled":true,"filter":"peaking","frequency":100,"gainDb":2.5,"q":0.699999988079071},{"enabled":true,"filter":"peaking","frequency":300,"gainDb":-4.099999904632568,"q":2.0},{"enabled":true,"filter":"peaking","frequency":1100,"gainDb":0.0,"q":0.699999988079071},{"enabled":true,"filter":"peaking","frequency":4880,"gainDb":-3.0,"q":5.0},{"enabled":true,"filter":"highShelf","frequency":10000,"gainDb":0.0,"q":0.699999988079071},{"enabled":true,"filter":"highPass","frequency":20,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_podcast_1"},{"eq":[{"enabled":true,"filter":"peaking","frequency":110,"gainDb":3.5,"q":0.699999988079071},{"enabled":true,"filter":"peaking","frequency":210,"gainDb":-2.5,"q":1.5},{"enabled":true,"filter":"peaking","frequency":546,"gainDb":-3.0,"q":1.5},{"enabled":true,"filter":"peaking","frequency":5170,"gainDb":-3.0,"q":5.0},{"enabled":true,"filter":"highShelf","frequency":8000,"gainDb":-3.0,"q":0.699999988079071},{"enabled":true,"filter":"highPass","frequency":20,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_podcast_2"},{"eq":[{"enabled":true,"filter":"lowShelf","frequency":60,"gainDb":-4.5,"q":0.5},{"enabled":true,"filter":"peaking","frequency":117,"gainDb":-3.0,"q":1.5},{"enabled":true,"filter":"peaking","frequency":900,"gainDb":3.0,"q":0.5},{"enabled":true,"filter":"peaking","frequency":5370,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"highShelf","frequency":10000,"gainDb":-7.099999904632568,"q":0.699999988079071},{"enabled":true,"filter":"highPass","frequency":20,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_game_1"},{"eq":[{"enabled":true,"filter":"lowShelf","frequency":70,"gainDb":-12.0,"q":0.699999988079071},{"enabled":true,"filter":"peaking","frequency":500,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":1200,"gainDb":2.0,"q":0.699999988079071},{"enabled":true,"filter":"peaking","frequency":5009,"gainDb":0.0,"q":3.0},{"enabled":true,"filter":"peaking","frequency":9880,"gainDb":-5.0,"q":5.0},{"enabled":true,"filter":"highPass","frequency":20,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_game_2"},{"eq":[{"enabled":true,"filter":"peaking","frequency":199,"gainDb":-3.0999999046325684,"q":1.0},{"enabled":true,"filter":"peaking","frequency":500,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":7010,"gainDb":-3.0,"q":8.0},{"enabled":true,"filter":"highShelf","frequency":11000,"gainDb":1.5,"q":0.699999988079071},{"enabled":true,"filter":"highPass","frequency":63,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_sing_pop"},{"eq":[{"enabled":true,"filter":"peaking","frequency":171,"gainDb":-2.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":3150,"gainDb":-2.0,"q":5.0},{"enabled":true,"filter":"peaking","frequency":500,"gainDb":3.0,"q":0.5},{"enabled":true,"filter":"peaking","frequency":5700,"gainDb":-4.400000095367432,"q":5.0},{"enabled":true,"filter":"highShelf","frequency":8810,"gainDb":-3.0,"q":0.5},{"enabled":true,"filter":"highPass","frequency":40,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":20000,"gainDb":0.0,"q":1.0}],"id":"pd200w_sing_folk"}] as const;
 
 export const PRESETS = [{"eq":[{"enabled":false,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"flat"},{"eq":[{"enabled":false,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"low_cut"},{"eq":[{"enabled":true,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"mid_boost"},{"eq":[{"enabled":true,"filter":"peaking","frequency":3000,"gainDb":3.0,"q":1.3899999856948853},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"highPass","frequency":108,"gainDb":0.0,"q":0.6899999976158142},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"low_cut_mid_boost"},{"eq":[{"enabled":true,"filter":"lowShelf","frequency":200,"gainDb":-5.0,"q":0.800000011920929},{"enabled":true,"filter":"peaking","frequency":366,"gainDb":-2.0,"q":0.5},{"enabled":true,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":10000,"gainDb":3.0,"q":0.5},{"enabled":true,"filter":"highPass","frequency":110,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"bright"},{"eq":[{"enabled":true,"filter":"peaking","frequency":120,"gainDb":-3.0,"q":1.5},{"enabled":true,"filter":"peaking","frequency":500,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":1320,"gainDb":2.5,"q":1.0},{"enabled":true,"filter":"peaking","frequency":4310,"gainDb":2.0,"q":1.5},{"enabled":true,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"highPass","frequency":80,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"natural"},{"eq":[{"enabled":true,"filter":"peaking","frequency":400,"gainDb":-8.0,"q":3.0},{"enabled":true,"filter":"peaking","frequency":250,"gainDb":-3.0,"q":1.5},{"enabled":true,"filter":"peaking","frequency":1300,"gainDb":2.5,"q":0.6899999976158142},{"enabled":true,"filter":"peaking","frequency":10000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"highPass","frequency":50,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"lowPass","frequency":22000,"gainDb":0.0,"q":1.0}],"id":"classic"},{"eq":[{"enabled":true,"filter":"peaking","frequency":110,"gainDb":3.0,"q":0.5},{"enabled":true,"filter":"peaking","frequency":500,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":1000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":2000,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"peaking","frequency":5000,"gainDb":0.0,"q":1.0},{"enabled":false,"filter":"highPass","frequency":10,"gainDb":0.0,"q":1.0},{"enabled":true,"filter":"lowPass","frequency":7000,"gainDb":0.0,"q":1.0}],"id":"deep"}] as const;
 
@@ -89,7 +91,7 @@ export const TARGET_PEAK_DB = -9.0 as const;
 export type Change = { kind: "mute"; value: boolean } | { kind: "gain"; value: number } | { kind: "monitor"; value: boolean } | { kind: "monitorMode"; value: MonitorMode } | { kind: "headphone"; value: number } | { kind: "noiseCancellation"; value: boolean } | { kind: "ncStrength"; value: number } | { kind: "eqBand"; value: {
 	index: number,
 	band: EqBand,
-} } | { kind: "compressor"; value: Dynamics } | { kind: "limiter"; value: Dynamics } | { kind: "rgbEnabled"; value: boolean } | { kind: "rgbBrightness"; value: number } | { kind: "rgbColor"; value: RgbColor } | { kind: "rgbEffect"; value: RgbEffect } | { kind: "linkage"; value: boolean };
+} } | { kind: "compressor"; value: Dynamics } | { kind: "limiter"; value: Dynamics } | { kind: "reverb"; value: Reverb } | { kind: "rgbEnabled"; value: boolean } | { kind: "rgbBrightness"; value: number } | { kind: "rgbColor"; value: RgbColor } | { kind: "rgbEffect"; value: RgbEffect } | { kind: "linkage"; value: boolean };
 
 /**
  *  Error as the frontend sees it: a stable kind it translates, plus the
@@ -142,6 +144,8 @@ export type Features = {
 	eq: boolean,
 	/**  Compressor and limiter. */
 	dynamics: boolean,
+	/**  Onboard reverb (PD200W). */
+	reverb: boolean,
 	lighting: boolean,
 	/**  Multiple RGB effects such as breathing (PD200W). */
 	lightingEffects: boolean,
@@ -208,6 +212,8 @@ export type LiveState_Deserialize = {
 	ncStrength: number,
 	/**  Battery percentage (0–100) on wireless models (PD200W). */
 	battery?: number | null,
+	/**  `true` when connected via the 2.4 GHz wireless receiver, `false` over USB (PD200W). */
+	wireless?: boolean | null,
 };
 
 /**
@@ -229,6 +235,8 @@ export type LiveState_Serialize = {
 	ncStrength: number,
 	/**  Battery percentage (0–100) on wireless models (PD200W). */
 	battery: number | null,
+	/**  `true` when connected via the 2.4 GHz wireless receiver, `false` over USB (PD200W). */
+	wireless: boolean | null,
 };
 
 /**  Headphone jack routing on models with independent mic/computer monitoring (PD200W, register 0x20AF). */
@@ -287,6 +295,13 @@ export type RecordingStatus_Serialize = {
 	/**  What is recorded in A. */
 	a: RecordingInfo | null,
 	b: RecordingInfo | null,
+};
+
+/**  Onboard reverb (PD200W: enable on 0x2082, depth 0–9 on 0x2083, shown as 1–10). */
+export type Reverb = {
+	enabled: boolean,
+	/**  1–10 in the UI (firmware stores 0–9). */
+	level: number,
 };
 
 /**  The colours of the ring light, in firmware order. */
@@ -464,6 +479,8 @@ export type Tone_Deserialize = {
 	eq: EqBand[],
 	compressor: Dynamics,
 	limiter: Dynamics,
+	/**  Onboard reverb (PD200W); defaults to off so older settings files deserialize cleanly. */
+	reverb?: Reverb,
 };
 
 /**  EQ, compressor and limiter, as read from the device or remembered. */
@@ -474,6 +491,8 @@ export type Tone_Serialize = {
 	eq: EqBand[],
 	compressor: Dynamics,
 	limiter: Dynamics,
+	/**  Onboard reverb (PD200W); defaults to off so older settings files deserialize cleanly. */
+	reverb: Reverb,
 };
 
 /* Tauri Specta runtime */

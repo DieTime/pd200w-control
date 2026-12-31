@@ -28,7 +28,7 @@ use pd200x_core::{flatpak, store, Change, Device};
 use onboard::{read_onboard, saved_changes, Onboard};
 use recording::Rec;
 pub use recording::{RecordingState, RecordingStatus, Slot};
-pub use types::{presets_info, CmdError, CmdResult, DeviceInfo, PresetInfo, Snapshot};
+pub use types::{pd200w_presets_info, presets_info, CmdError, CmdResult, DeviceInfo, PresetInfo, Snapshot};
 
 pub type Opener = Box<dyn Fn() -> pd200x_core::Result<Device> + Send + Sync>;
 
@@ -118,7 +118,13 @@ impl Hub {
     /// to store, not while the microphone is read: the level command waits for it.
     pub fn connect(&self) {
         let _connecting = self.connecting.lock().unwrap();
-        if self.device.lock().unwrap().as_ref().is_some_and(|d| d.is_alive()) {
+        let upgrade_to_usb = self
+            .device
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|d| d.is_alive() && d.is_wireless_rx() && pd200x_core::transport::has_pd200w_usb());
+        if !upgrade_to_usb && self.device.lock().unwrap().as_ref().is_some_and(|d| d.is_alive()) {
             self.follow_settings();
             return;
         }

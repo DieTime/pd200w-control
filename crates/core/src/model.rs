@@ -35,6 +35,37 @@ impl FilterType {
             _ => FilterType::Peaking,
         }
     }
+
+    /// Filter type code for `model`. The PD200W numbers them differently
+    /// (verified from MAONO Link USB capture): 0 = LowShelf, 1 = Peaking,
+    /// 2 = HighShelf, 3 = LowPass, 5 = HighPass.
+    pub fn code_on(self, model: MicModel) -> u16 {
+        if model == MicModel::Pd200w {
+            match self {
+                FilterType::LowShelf => 0,
+                FilterType::Peaking => 1,
+                FilterType::HighShelf => 2,
+                FilterType::LowPass => 3,
+                FilterType::HighPass => 5,
+            }
+        } else {
+            self.code()
+        }
+    }
+
+    pub fn from_code_on(model: MicModel, code: u16) -> FilterType {
+        if model == MicModel::Pd200w {
+            match code {
+                0 => FilterType::LowShelf,
+                2 => FilterType::HighShelf,
+                3 => FilterType::LowPass,
+                5 => FilterType::HighPass,
+                _ => FilterType::Peaking,
+            }
+        } else {
+            FilterType::from_code(code)
+        }
+    }
 }
 
 /// One of the seven EQ bands: five parametric ones, then the high-pass and
@@ -85,6 +116,28 @@ pub const LIMITER_MIN_DB: f32 = -80.0;
 impl Dynamics {
     pub fn clamped(self, min_db: f32) -> Dynamics {
         Dynamics { threshold_db: round1(self.threshold_db.clamp(min_db, 0.0)), ..self }
+    }
+}
+
+/// Onboard reverb (PD200W: enable on 0x2082, depth 0–9 on 0x2083, shown as 1–10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct Reverb {
+    pub enabled: bool,
+    /// 1–10 in the UI (firmware stores 0–9).
+    pub level: u8,
+}
+
+impl Default for Reverb {
+    fn default() -> Self {
+        Reverb { enabled: false, level: 1 }
+    }
+}
+
+impl Reverb {
+    pub fn clamped(self) -> Reverb {
+        Reverb { level: self.level.clamp(1, 10), ..self }
     }
 }
 
@@ -222,7 +275,7 @@ pub enum MonitorMode {
 impl MonitorMode {
     pub fn code(self) -> u16 {
         match self {
-            MonitorMode::Off => 4,
+            MonitorMode::Off => 3,
             MonitorMode::Mic => 5,
             MonitorMode::Computer => 6,
             MonitorMode::Both => 7,
@@ -230,10 +283,10 @@ impl MonitorMode {
     }
 
     pub fn from_code(code: u16) -> MonitorMode {
-        match code & 0x3 {
-            0 => MonitorMode::Off,
-            1 => MonitorMode::Mic,
-            2 => MonitorMode::Computer,
+        match code {
+            3 | 4 => MonitorMode::Off,
+            5 => MonitorMode::Mic,
+            6 => MonitorMode::Computer,
             _ => MonitorMode::Both,
         }
     }
@@ -286,6 +339,9 @@ pub struct LiveState {
     /// Battery percentage (0–100) on wireless models (PD200W).
     #[serde(default)]
     pub battery: Option<u8>,
+    /// `true` when connected via the 2.4 GHz wireless receiver, `false` over USB (PD200W).
+    #[serde(default)]
+    pub wireless: Option<bool>,
 }
 
 /// EQ, compressor and limiter, as read from the device or remembered.
@@ -299,6 +355,9 @@ pub struct Tone {
     pub eq: Vec<EqBand>,
     pub compressor: Dynamics,
     pub limiter: Dynamics,
+    /// Onboard reverb (PD200W); defaults to off so older settings files deserialize cleanly.
+    #[serde(default)]
+    pub reverb: Reverb,
 }
 
 impl Default for Tone {
@@ -308,6 +367,7 @@ impl Default for Tone {
             eq: crate::presets::FLAT.to_vec(),
             compressor: Dynamics { enabled: false, threshold_db: -20.0 },
             limiter: Dynamics { enabled: false, threshold_db: -3.0 },
+            reverb: Reverb::default(),
         }
     }
 }

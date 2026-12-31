@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { PRESETS, type Scene } from "@/lib/bindings";
+import { PD200W_PRESETS, PRESETS, type Scene } from "@/lib/bindings";
 import { dbToPercent } from "@/lib/format";
 import { useApplyScene, useDeleteScene, useSaveScene, useSnapshot } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,8 @@ function useSummary() {
     const source = scene.tone?.source;
     const own = data?.settings.profiles?.find((p) => p.id === source)?.name;
     // The profile the EQ came from may be gone by now.
-    const preset = PRESETS.some((p) => p.id === source) && source ? presetName(source) : m.sound_custom();
+    const isBuiltin = PRESETS.some((p) => p.id === source) || PD200W_PRESETS.some((p) => p.id === source);
+    const preset = isBuiltin && source ? presetName(source) : m.sound_custom();
     return [
       `Gain ${scene.gain}`,
       scene.boostDb != null && `${dbToPercent(scene.boostDb)} %`,

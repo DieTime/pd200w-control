@@ -74,7 +74,8 @@ fn same_tone(a: &Tone, b: &Tone) -> bool {
     let dynamics = |a: Dynamics, b: Dynamics| {
         a.enabled == b.enabled && (!a.enabled || (a.threshold_db - b.threshold_db).abs() < 0.05)
     };
-    presets::same_eq(&a.eq, &b.eq) && dynamics(a.compressor, b.compressor) && dynamics(a.limiter, b.limiter)
+    let reverb = a.reverb.enabled == b.reverb.enabled && (!a.reverb.enabled || a.reverb.level == b.reverb.level);
+    presets::same_eq(&a.eq, &b.eq) && dynamics(a.compressor, b.compressor) && dynamics(a.limiter, b.limiter) && reverb
 }
 
 fn same_lighting(a: Lighting, b: Lighting) -> bool {
@@ -98,6 +99,7 @@ mod tests {
             noise_cancellation: true,
             nc_strength: 12,
             battery: None,
+            wireless: None,
         };
         let tone = Tone { eq: presets::NATURAL.to_vec(), source: Some("natural".into()), ..Tone::default() };
         let light = Lighting { color: RgbColor::Red, ..Lighting::default() };
@@ -108,7 +110,9 @@ mod tests {
     fn what_is_sent_reads_back_as_the_same_scene() {
         let device = Device::new(Box::new(Simulator::new()));
         let meeting = scene("Meeting");
-        device.apply_all(&changes(&meeting)).unwrap();
+        let supported: Vec<Change> =
+            changes(&meeting).into_iter().filter(|c| crate::changes::supported_on(c, device.model())).collect();
+        device.apply_all(&supported).unwrap();
         let now = |boost| {
             let live = device.read_live().unwrap();
             capture("", &live, device.read_tone().ok(), device.read_lighting(false).ok(), Some(boost))

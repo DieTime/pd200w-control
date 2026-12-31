@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context, Result};
-use pd200x_core::changes::{lighting_changes, supported_on, tone_changes};
+use pd200x_core::changes::{lighting_changes, supported_on, tone_changes, tone_changes_on};
 use pd200x_core::model::{Dynamics, Lighting, RgbColor, RgbEffect, Settings, Tone, COMPRESSOR_MIN_DB, LIMITER_MIN_DB};
 use pd200x_core::pipewire::{self, SystemRunner};
 use pd200x_core::registers::{self, Features, Setting};
@@ -50,15 +50,14 @@ fn require(device: &Device, setting: Setting) -> Result<()> {
     Ok(())
 }
 
-/// Changes EQ, compressor or limiter, starting from what the microphone has, and saves the result.
+/// Changes EQ, dynamics or reverb, starting from what the microphone has, and saves the result.
 /// Sent before it is saved: the app reads the microphone again when the file changes.
 fn apply_and_save_tone(device: &Device, change: impl FnOnce(&mut Tone)) -> Result<()> {
     require(device, Setting::Eq)?;
-    require(device, Setting::Compressor)?;
     let mut tone = device.read_tone()?;
     tone.source = presets::detect(&tone.eq, &store::load(&config_dir()?)?);
     change(&mut tone);
-    device.apply_all(&tone_changes(&tone))?;
+    device.apply_all(&tone_changes_on(&tone, device.model()))?;
     update_settings(|s| s.tone = Some(tone))
 }
 
@@ -229,7 +228,7 @@ pub fn run(cmd: Cmd) -> Result<()> {
             // Show what the microphone has, not only what was saved.
             if let Ok(d) = &device {
                 let features = Features::of(d.model());
-                if features.eq && features.dynamics {
+                if features.eq {
                     let mut tone = d.read_tone()?;
                     tone.source = presets::detect(&tone.eq, &settings);
                     settings.tone = Some(tone);
@@ -302,10 +301,12 @@ pub fn run(cmd: Cmd) -> Result<()> {
                 },
                 Cmd::Eq { name } => eq(&d, &name),
                 Cmd::Compressor { value } => {
+                    require(&d, Setting::Compressor)?;
                     let c = parse_threshold(&value, COMPRESSOR_MIN_DB)?;
                     apply_and_save_tone(&d, |t| t.compressor = with_threshold(t.compressor, c))
                 }
                 Cmd::Limiter { value } => {
+                    require(&d, Setting::Limiter)?;
                     let l = parse_threshold(&value, LIMITER_MIN_DB)?;
                     apply_and_save_tone(&d, |t| t.limiter = with_threshold(t.limiter, l))
                 }
@@ -340,7 +341,9 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         std::env::set_var("XDG_CONFIG_HOME", tmp.path());
         let device = Device::new(Box::new(sim::Simulator::new()));
-        device.apply_all(&tone_changes(&Tone { eq: presets::NATURAL.to_vec(), ..Tone::default() })).unwrap();
+        device
+            .apply_all(&tone_changes_on(&Tone { eq: presets::NATURAL.to_vec(), ..Tone::default() }, device.model()))
+            .unwrap();
         device.apply(&Change::RgbBrightness(20)).unwrap();
         apply_and_save_tone(&device, |t| t.compressor = with_threshold(t.compressor, Some(-9.0))).unwrap();
         light(&device, &["cyan".into()]).unwrap();

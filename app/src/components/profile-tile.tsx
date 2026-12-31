@@ -16,6 +16,13 @@ export function presetName(id: string): string {
     natural: m.preset_natural,
     classic: m.preset_classic,
     deep: m.preset_deep,
+    pd200w_original: m.preset_pd200w_original,
+    pd200w_podcast_1: m.preset_pd200w_podcast_1,
+    pd200w_podcast_2: m.preset_pd200w_podcast_2,
+    pd200w_game_1: m.preset_pd200w_game_1,
+    pd200w_game_2: m.preset_pd200w_game_2,
+    pd200w_sing_pop: m.preset_pd200w_sing_pop,
+    pd200w_sing_folk: m.preset_pd200w_sing_folk,
   };
   return names[id]?.() ?? id;
 }

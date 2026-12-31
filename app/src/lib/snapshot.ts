@@ -3,7 +3,18 @@
  * for optimistic updates and by the mock backend. Mirrors `remember` in
  * src-tauri/src/hub plus the live registers.
  */
-import { type Change, DEFAULT_LIGHTING, DEFAULT_TONE, type Lighting, type Snapshot, type Tone } from "./bindings";
+import {
+  type Change,
+  DEFAULT_LIGHTING,
+  DEFAULT_TONE,
+  type EqBand,
+  type Lighting,
+  PD200W_PRESETS,
+  PRESETS,
+  type Reverb,
+  type Snapshot,
+  type Tone,
+} from "./bindings";
 
 const clone = <T>(v: T): T => structuredClone(v);
 
@@ -15,6 +26,33 @@ export function toneOf(snapshot: Snapshot | undefined): Tone {
 /** The ring light on the microphone, else as saved, else the default. */
 export function lightingOf(snapshot: Snapshot | undefined): Lighting {
   return clone(snapshot?.lighting ?? snapshot?.settings.lighting ?? (DEFAULT_LIGHTING as unknown as Lighting));
+}
+
+const PD200W_PRESET_REVERB: Record<string, Reverb> = {
+  pd200w_original: { enabled: false, level: 1 },
+  pd200w_podcast_1: { enabled: false, level: 1 },
+  pd200w_podcast_2: { enabled: false, level: 1 },
+  pd200w_game_1: { enabled: false, level: 1 },
+  pd200w_game_2: { enabled: false, level: 1 },
+  pd200w_sing_pop: { enabled: true, level: 6 },
+  pd200w_sing_folk: { enabled: true, level: 2 },
+};
+
+export function withPreset(snapshot: Snapshot, id: string): Snapshot {
+  const allPresets = [...PRESETS, ...PD200W_PRESETS] as unknown as { id: string; eq: EqBand[] }[];
+  const eq = allPresets.find((p) => p.id === id)?.eq ?? snapshot.settings.profiles?.find((p) => p.id === id)?.eq;
+  if (!eq) return snapshot;
+  const next = clone(snapshot);
+  const current = toneOf(snapshot);
+  const updated: Tone = {
+    ...current,
+    source: id,
+    eq: clone(eq),
+    reverb: PD200W_PRESET_REVERB[id] ?? current.reverb,
+  };
+  next.settings.tone = updated;
+  if (next.tone) next.tone = clone(updated);
+  return next;
 }
 
 export function withChange(snapshot: Snapshot, change: Change): Snapshot {
@@ -65,6 +103,9 @@ export function withChange(snapshot: Snapshot, change: Change): Snapshot {
       break;
     case "limiter":
       for (const t of tones()) t.limiter = change.value;
+      break;
+    case "reverb":
+      for (const t of tones()) t.reverb = change.value;
       break;
     case "rgbEnabled":
       for (const l of lights()) l.enabled = change.value;

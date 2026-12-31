@@ -29,15 +29,33 @@ fn product_id(uevent: &str) -> Option<u16> {
     })
 }
 
-/// The microphone's device node and model, found through `<sys_class>/hidraw*/device/uevent`.
-pub fn find_hidraw(sys_class: &Path, dev: &Path) -> Option<(PathBuf, MicModel)> {
+/// The microphone's device node, model, and USB PID, found through `<sys_class>/hidraw*/device/uevent`.
+/// When both the PD200W USB cable (`0x0411`) and 2.4 GHz wireless receiver (`0x040E`) are plugged in,
+/// direct USB is preferred so charging telemetry and wired audio take priority.
+pub fn find_hidraw_with_pid(sys_class: &Path, dev: &Path) -> Option<(PathBuf, MicModel, u16)> {
     let mut nodes: Vec<_> = fs::read_dir(sys_class).ok()?.flatten().map(|e| e.path()).collect();
     nodes.sort();
-    nodes.into_iter().find_map(|node| {
-        let uevent = fs::read_to_string(node.join("device/uevent")).ok()?;
-        let name = node.file_name()?;
-        product_id(&uevent).map(|pid| (dev.join(name), MicModel::from_product_id(pid)))
-    })
+    let mut matches: Vec<_> = nodes
+        .into_iter()
+        .filter_map(|node| {
+            let uevent = fs::read_to_string(node.join("device/uevent")).ok()?;
+            let name = node.file_name()?;
+            let pid = product_id(&uevent)?;
+            Some((dev.join(name), MicModel::from_product_id(pid), pid))
+        })
+        .collect();
+    matches.sort_by_key(|(_, _, pid)| u8::from(*pid == 0x040E));
+    matches.into_iter().next()
+}
+
+/// The microphone's device node and model, found through `<sys_class>/hidraw*/device/uevent`.
+pub fn find_hidraw(sys_class: &Path, dev: &Path) -> Option<(PathBuf, MicModel)> {
+    find_hidraw_with_pid(sys_class, dev).map(|(p, m, _)| (p, m))
+}
+
+/// Whether a direct USB PD200W (`352f:0411`) is currently present in `/sys/class/hidraw`.
+pub fn has_pd200w_usb() -> bool {
+    find_hidraw_with_pid(Path::new("/sys/class/hidraw"), Path::new("/dev")).is_some_and(|(_, _, pid)| pid == 0x0411)
 }
 
 /// The microphone on this system.
@@ -69,8 +87,15 @@ impl Hidraw {
 
     /// Opens the microphone if it is plugged in.
     pub fn open_system() -> Result<(Hidraw, MicModel)> {
-        let (path, model) = find_system_hidraw().ok_or(Error::NotFound)?;
-        Ok((Hidraw::open_with_framing(&path, model == MicModel::Pd200w)?, model))
+        let (hidraw, model, _) = Hidraw::open_system_with_pid()?;
+        Ok((hidraw, model))
+    }
+
+    /// Opens the microphone if it is plugged in, also returning its USB product id.
+    pub fn open_system_with_pid() -> Result<(Hidraw, MicModel, u16)> {
+        let (path, model, pid) =
+            find_hidraw_with_pid(Path::new("/sys/class/hidraw"), Path::new("/dev")).ok_or(Error::NotFound)?;
+        Ok((Hidraw::open_with_framing(&path, model == MicModel::Pd200w)?, model, pid))
     }
 }
 

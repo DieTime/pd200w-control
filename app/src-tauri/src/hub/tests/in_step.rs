@@ -28,7 +28,7 @@ fn deleting_the_active_profile_forgets_it_as_the_source() {
 fn restoring_does_not_flatten_an_eq_the_app_only_read() {
     let tmp = tempfile::tempdir().unwrap();
     let sim = Simulator::new();
-    let changes = tone_changes(&Tone { eq: presets::NATURAL.to_vec(), ..Tone::default() });
+    let changes = tone_changes_on(&Tone { eq: presets::NATURAL.to_vec(), ..Tone::default() }, MicModel::Pd200x);
     Device::new(Box::new(sim.clone())).apply_all(&changes).unwrap();
     let hub = hub_on(tmp.path(), &sim);
     hub.connect();
@@ -49,7 +49,7 @@ fn follows_what_the_cli_changes_and_keeps_it() {
     assert_eq!(source(&hub).as_deref(), Some("flat"));
     // As the CLI does: send, then save
     let deep = Tone { source: Some("deep".into()), eq: presets::DEEP.to_vec(), ..Tone::default() };
-    Device::new(Box::new(sim.clone())).apply_all(&tone_changes(&deep)).unwrap();
+    Device::new(Box::new(sim.clone())).apply_all(&tone_changes_on(&deep, MicModel::Pd200x)).unwrap();
     store::update(tmp.path(), |s| {
         s.tone = Some(deep.clone());
         s.boost_db = 17.0;
@@ -66,7 +66,7 @@ fn follows_what_the_cli_changes_and_keeps_it() {
 
 /// As the CLI does: the microphone first, then the file.
 fn cli_sets(dir: &std::path::Path, sim: &Simulator, tone: &Tone) {
-    Device::new(Box::new(sim.clone())).apply_all(&tone_changes(tone)).unwrap();
+    Device::new(Box::new(sim.clone())).apply_all(&tone_changes_on(tone, MicModel::Pd200x)).unwrap();
     store::update(dir, |s| {
         s.tone = Some(tone.clone());
         Ok::<_, Error>(())
