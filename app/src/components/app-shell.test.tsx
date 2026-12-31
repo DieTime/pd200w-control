@@ -7,7 +7,7 @@ describe("app shell", () => {
     await renderApp("/", (b) => {
       b.state.problem = "notFound";
     });
-    expect(await screen.findByText("Kein PD200X gefunden")).toBeInTheDocument();
+    expect(await screen.findByText("Kein PD200W gefunden")).toBeInTheDocument();
     expect(screen.getByText("nicht verbunden")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stummschalten" })).toBeDisabled();
   });
@@ -26,7 +26,7 @@ describe("app shell", () => {
     await user.click(await screen.findByRole("menuitemcheckbox", { name: /beim Einstecken erneut senden/ }));
     await waitFor(() => expect(backend.state.snapshot.settings.restoreOnConnect).toBe(true));
     await user.click(screen.getByRole("button", { name: "Menü" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Über pd200x-control" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Über pd200w-control" }));
     expect(await screen.findByText(/pd200x von advnpzn/)).toBeInTheDocument();
     expect(screen.getByText(`Version ${__APP_VERSION__}`)).toBeInTheDocument();
     expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+/);

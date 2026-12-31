@@ -128,7 +128,7 @@ fn light(device: &Device, args: &[String]) -> Result<()> {
             })
         }
         _ => bail!(
-            "usage: pd200x light on|off|<colour>|brightness <0–100>|linkage on|off\ncolours: white, red, orange, yellow, green, cyan, blue, purple, rainbow"
+            "usage: pd200w light on|off|<colour>|brightness <0–100>|linkage on|off\ncolours: white, red, orange, yellow, green, cyan, blue, purple, rainbow"
         ),
     }
 }
@@ -148,7 +148,7 @@ fn eq(device: &Device, name: &str) -> Result<()> {
     } else if let Some(p) = settings.profiles.iter().find(|p| p.name.eq_ignore_ascii_case(name) || p.id == name) {
         (p.id.clone(), p.eq.clone())
     } else {
-        bail!("no preset or profile `{name}`; see `pd200x eq list`");
+        bail!("no preset or profile `{name}`; see `pd200w eq list`");
     };
     apply_and_save_tone(device, |t| {
         t.source = Some(source);

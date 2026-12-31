@@ -13,7 +13,7 @@ fn find<'a>(scenes: &'a [Scene], name: &str) -> Result<&'a Scene> {
     scenes
         .iter()
         .find(|s| s.name.to_lowercase() == name.to_lowercase() || s.id == name)
-        .with_context(|| format!("no scene `{name}`; see `pd200x scene list`"))
+        .with_context(|| format!("no scene `{name}`; see `pd200w scene list`"))
 }
 
 fn save(device: &Device, name: &str) -> Result<()> {
@@ -55,7 +55,7 @@ pub fn run(args: &[String]) -> Result<()> {
     match args.as_slice() {
         ["list"] => {
             if scenes.is_empty() {
-                println!("No scenes yet; `pd200x scene save <name>` saves what is set now.");
+                println!("No scenes yet; `pd200w scene save <name>` saves what is set now.");
             }
             scenes.iter().for_each(|s| println!("{}", s.name));
             Ok(())
@@ -66,6 +66,6 @@ pub fn run(args: &[String]) -> Result<()> {
             update_settings(|s| s.scenes.retain(|scene| scene.id != id))
         }
         [name] if !["save", "delete"].contains(name) => apply(&open_device()?, find(&scenes, name)?.clone()),
-        _ => bail!("usage: pd200x scene list|<name>|save <name>|delete <name>"),
+        _ => bail!("usage: pd200w scene list|<name>|save <name>|delete <name>"),
     }
 }

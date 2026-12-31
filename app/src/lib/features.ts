@@ -35,9 +35,9 @@ export function featuresOf(snapshot: Snapshot | undefined): Features {
   return snapshot?.device?.features ?? ALL_FEATURES;
 }
 
-/** The model's name, `PD200X` until one is plugged in. */
+/** The model's name, `PD200W` until one is plugged in. */
 export function modelOf(snapshot: Snapshot | undefined): string {
-  return snapshot?.device?.model ?? "PD200X";
+  return snapshot?.device?.model ?? "PD200W";
 }
 
 /** The feature a change needs, like `changes::setting` in the core. */

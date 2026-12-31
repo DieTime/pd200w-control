@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=pd200x-control
+Name=pd200w-control
 GenericName=Microphone settings
 Comment=Control the Maono PD200X/PD200XS, PD100X and PD300X microphones
 Exec=@BIN_DIR@/pd200x-control.AppImage

@@ -7,7 +7,7 @@ mod ui;
 use clap::{Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
-#[command(name = "pd200x", version, about = "Control the Maono PD200X/PD200XS microphone on Linux")]
+#[command(name = "pd200w", version, about = "Control the Maono PD200W microphone on Linux")]
 struct Cli {
     #[command(subcommand)]
     command: Cmd,
@@ -92,7 +92,7 @@ pub enum Cmd {
 fn main() {
     let cli = Cli::parse();
     if let Err(e) = commands::run(cli.command) {
-        eprintln!("pd200x: {e}");
+        eprintln!("pd200w: {e}");
         std::process::exit(1);
     }
 }

@@ -29,7 +29,7 @@ export function ShortcutDialog({
         <DialogDescription>{m.shortcut_text()}</DialogDescription>
         <div className="flex items-center gap-2">
           <code className="min-w-0 flex-1 rounded-lg bg-card-inset p-3 font-mono text-xs break-all select-all">
-            {command ?? "pd200x mute toggle"}
+            {command ?? "pd200w mute toggle"}
           </code>
           <Button variant="outline" disabled={!command} onClick={copy}>
             <Copy aria-hidden />

@@ -89,7 +89,7 @@ pub fn status(device: Option<&Connected>, source: Option<&Source>, settings: &Se
                 known(f.noise_cancellation, format!("{} (strength {} / 40)", on(s.noise_cancellation), s.nc_strength))
             ));
         }
-        None => out.push("PD200X  not connected".to_string()),
+        None => out.push("PD200W  not connected".to_string()),
     }
     let features = device.map(|d| d.features);
     out.push(match source {

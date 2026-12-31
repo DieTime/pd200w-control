@@ -26,13 +26,13 @@ fn labels(locale: &str) -> Labels {
     if locale.to_ascii_lowercase().starts_with("de") {
         Labels {
             mute: "Stummgeschaltet",
-            muted: "pd200x-control – stumm",
+            muted: "pd200w-control – stumm",
             scenes: "Szenen",
             open: "Fenster öffnen",
             quit: "Beenden",
         }
     } else {
-        Labels { mute: "Muted", muted: "pd200x-control – muted", scenes: "Scenes", open: "Open window", quit: "Quit" }
+        Labels { mute: "Muted", muted: "pd200w-control – muted", scenes: "Scenes", open: "Open window", quit: "Quit" }
     }
 }
 
@@ -124,7 +124,7 @@ pub fn show_mute<R: Runtime>(app: &AppHandle<R>, muted: Option<bool>) {
     let _ = tray.mute.set_checked(on);
     let _ = tray.mute.set_enabled(muted.is_some());
     let _ = tray.icon.set_icon(Some(if on { tray.muted.clone() } else { tray.normal.clone() }));
-    let _ = tray.icon.set_tooltip(Some(if on { tray.muted_tooltip } else { "pd200x-control" }));
+    let _ = tray.icon.set_tooltip(Some(if on { tray.muted_tooltip } else { "pd200w-control" }));
 }
 
 /// Lists the scenes in the submenu, when they or the one that is set changed.
@@ -208,7 +208,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<bool> {
     let quit = MenuItem::with_id(app, "quit", l.quit, true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&mute, &scenes, &open, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut tray =
-        TrayIconBuilder::with_id("main").tooltip("pd200x-control").menu(&menu).on_menu_event(|app, event| match event
+        TrayIconBuilder::with_id("main").tooltip("pd200w-control").menu(&menu).on_menu_event(|app, event| match event
             .id
             .as_ref()
         {

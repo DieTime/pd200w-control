@@ -74,7 +74,7 @@ export function AppShell() {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-5 py-2.5">
         <div className="flex items-center gap-2.5">
           <Mic className="size-[22px] text-accent" aria-hidden />
-          <span className="text-[15px] font-semibold max-md:sr-only">pd200x-control</span>
+          <span className="text-[15px] font-semibold max-md:sr-only">pd200w-control</span>
         </div>
         <DeviceChip />
         <SceneDialog />
@@ -120,7 +120,7 @@ export function AppShell() {
       <ShortcutDialog command={data?.muteCommand ?? null} open={shortcut} onOpenChange={setShortcut} />
       <Dialog open={about} onOpenChange={setAbout}>
         <DialogContent>
-          <DialogTitle>pd200x-control</DialogTitle>
+          <DialogTitle>pd200w-control</DialogTitle>
           <p className="text-[13px] text-muted-foreground">{m.about_version({ version: __APP_VERSION__ })}</p>
           <DialogDescription>{m.about_text()}</DialogDescription>
           <p className="text-[13px] text-muted-foreground">

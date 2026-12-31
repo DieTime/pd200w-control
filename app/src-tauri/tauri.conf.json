@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "pd200x-control",
+        "title": "pd200w-control",
         "width": 1180,
         "height": 820,
         "minWidth": 720,

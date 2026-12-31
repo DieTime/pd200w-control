@@ -6,7 +6,7 @@ use predicates::str::contains;
 use std::path::Path;
 
 fn pd200x(config: &Path) -> Command {
-    let mut cmd = Command::cargo_bin("pd200x").unwrap();
+    let mut cmd = Command::cargo_bin("pd200w").unwrap();
     cmd.env("PD200X_SIMULATOR", "1").env("XDG_CONFIG_HOME", config).env("PATH", config);
     cmd
 }
@@ -80,7 +80,7 @@ fn simple_device_commands() {
 fn bad_input_is_explained() {
     let tmp = tempfile::tempdir().unwrap();
     pd200x(tmp.path()).args(["gain", "150"]).assert().failure().stderr(contains("0–100"));
-    pd200x(tmp.path()).args(["eq", "loud"]).assert().failure().stderr(contains("pd200x eq list"));
+    pd200x(tmp.path()).args(["eq", "loud"]).assert().failure().stderr(contains("pd200w eq list"));
     pd200x(tmp.path()).args(["light", "pink"]).assert().failure().stderr(contains("colours"));
     pd200x(tmp.path()).args(["compressor", "-60"]).assert().failure().stderr(contains("between -40 and 0"));
     pd200x(tmp.path()).arg("boost").assert().failure().stderr(contains("wpctl is not installed"));
